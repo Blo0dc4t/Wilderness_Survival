@@ -16,34 +16,56 @@ canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
 .fill{height:100%;width:100%;transition:width .2s}
 #health{background:#e65353}#hunger{background:#e6b647}#stamina{background:#53c98a}
 #inventoryToggle{position:fixed;top:12px;right:12px;z-index:4;padding:9px 12px;background:#263a33;color:#fff;border:1px solid #668875;border-radius:6px;font-weight:bold;cursor:pointer}
-#inventory{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(940px,94vw);max-height:82vh;overflow:auto;background:#18231ff5;border:2px solid #718b79;border-radius:10px;padding:16px;box-shadow:0 16px 60px #000b}
-.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-h3{margin:0;color:#c7e6cb;font-size:18px;letter-spacing:1px}
-.panel-close{background:#35483d;border:1px solid #718b79;color:#fff;font-size:22px;cursor:pointer;border-radius:5px;padding:1px 10px}
-.inventory-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(280px,1fr);gap:18px}
-.resource-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:8px 0;color:#d5e0d8;font-size:12px}.resource-list span{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff20;padding:3px 1px}\n.slot-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
-.slot{min-height:72px;position:relative;background:linear-gradient(145deg,#56645c,#303d36);border:2px solid #89958d;border-radius:6px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;text-shadow:1px 1px #000}
-.slot:hover{border-color:#e4edb8;background:#65776b}
+#housingToggle{position:fixed;top:12px;right:158px;z-index:4;padding:9px 12px;background:#263a33;color:#fff;border:1px solid #668875;border-radius:6px;font-weight:bold;cursor:pointer}
+#housingPanel{position:fixed;z-index:6;inset:4vh 4vw;background:#18231ff5;border:2px solid #718b79;border-radius:10px;padding:18px;overflow:auto;box-shadow:0 16px 60px #000b}
+.housing-grid{display:grid;grid-template-columns:minmax(240px,1.1fr) minmax(260px,1fr);gap:18px}
+.house-card,.housing-section{background:#101915;border:1px solid #53685a;border-radius:7px;padding:12px;margin:8px 0}
+.house-map{display:grid;gap:2px;max-width:100%;overflow:auto;background:#080e0b;padding:8px}
+.house-tile{width:24px;height:24px;display:grid;place-items:center;font-size:14px;background:#29372e;border:1px solid #ffffff18}
+.house-tile.wall{background:#855a36}.house-tile.floor{background:#b17b49}.house-tile.roof{background:#55402e}.house-tile.door{background:#d5aa61}.house-tile.furniture{background:#426b4c}
+.house-meter{height:12px;background:#333;border-radius:8px;overflow:hidden;margin:8px 0}.house-meter span{display:block;height:100%;background:#68c989}
+.housing-small{font-size:12px;color:#b9c9bf;line-height:1.6}
+#inventory{position:fixed;z-index:4;left:50%;top:4vh;bottom:112px;transform:translateX(-50%);width:min(1040px,95vw);max-height:none;overflow:auto;background:linear-gradient(145deg,#26372e 0%,#17221d 45%,#111a16 100%);border:3px solid #92734a;border-radius:13px;padding:18px;box-shadow:0 18px 70px #000d,inset 0 0 0 2px #ffffff0b}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:0 0 12px;border-bottom:1px solid #806b4a}
+h3{margin:0;color:#f0d9a7;font-size:20px;letter-spacing:2px;text-shadow:1px 2px #000}
+.panel-close{background:#35483d;border:1px solid #b49a6b;color:#fff;font-size:22px;cursor:pointer;border-radius:5px;padding:1px 10px}
+.inventory-layout{display:flex;flex-direction:column;gap:14px}
+.inventory-section{background:#0e1713b8;border:1px solid #526657;border-radius:9px;padding:13px 14px;box-shadow:inset 0 1px #ffffff0a}
+.inventory-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.section-label{color:#e5c98e;font-weight:bold;font-size:13px;letter-spacing:1.7px;margin:0;text-transform:uppercase}
+.section-hint{color:#9eafa3;font-size:11px}
+#craftSearch{width:min(270px,48%);padding:9px 11px;background:#111c16;color:#fff;border:1px solid #6e806e;border-radius:6px;font-size:13px}
+#recipes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:25vh;overflow-y:auto;padding:2px 4px 4px 2px}
+.recipe{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;min-width:0;width:100%;min-height:65px;padding:10px 11px;border:1px solid #6c806f;border-radius:7px;cursor:pointer;color:white;background:linear-gradient(145deg,#33483a,#1c2b22);box-shadow:0 2px 0 #080e0a}
+.recipe>span{display:flex;align-items:center;gap:10px;min-width:0;font-weight:bold;font-size:13px}
+.recipe .recipe-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:7px;background:#101a14;border:1px solid #71836f;font-size:21px}
+.recipe small{display:block;color:#bdcbbf;font-weight:normal;margin-top:4px;font-size:10px;line-height:1.35}
+.recipe.ready{border-color:#66bd7e;background:linear-gradient(145deg,#285638,#183323)}
+.recipe.unready{border-color:#76534c;background:linear-gradient(145deg,#49312d,#2a201e)}
+.recipe.chosen{outline:2px solid #f0d48b;box-shadow:0 0 14px #e8c77b55}
+.recipe b{flex:0 0 auto;color:#e7d39a;font-size:16px}
+#queueInfo{font-size:12px;color:#e8dfa9;min-height:18px;margin:9px 0 0;padding-top:8px;border-top:1px solid #ffffff14}
+.slot-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.slot{min-height:76px;position:relative;background:linear-gradient(145deg,#56645c,#303d36);border:2px solid #89958d;border-radius:7px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12px;text-shadow:1px 1px #000;transition:transform .12s,border-color .12s,background .12s}
+.slot:hover{border-color:#f0d99c;background:linear-gradient(145deg,#71816d,#455849);transform:translateY(-2px)}
 .slot.selected{outline:3px solid #e6d78a;border-color:#fff}
-.slot .slot-icon{font-size:23px;line-height:1}
-.slot .slot-count{position:absolute;right:6px;bottom:4px;font-weight:bold;font-size:14px}
-.section-label{color:#c4d5c9;font-weight:bold;font-size:12px;letter-spacing:1px;margin:8px 0}
-#craftSearch{width:100%;padding:10px;margin-bottom:8px;background:#101915;color:#fff;border:1px solid #657b6b;border-radius:5px;font-size:14px}
-#recipes{display:flex;flex-direction:column;gap:6px;max-height:48vh;overflow-y:auto;padding-right:4px}
-.recipe{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:9px 10px;border:2px solid;border-radius:5px;cursor:pointer;color:white;background:#26352d}
-.recipe.ready{border-color:#46c878;background:#173c29}
-.recipe.unready{border-color:#d75a5a;background:#422323}
-.recipe.chosen{box-shadow:0 0 0 2px #f2df8c}
-.recipe small{display:block;color:#d3dfd5;margin-top:3px}
-#queueInfo{font-size:12px;color:#e8dfa9;min-height:18px;margin:5px 0 8px}
+.slot .slot-icon{font-size:25px;line-height:1;display:inline-block}
+.slot .slot-icon.wood-tool{filter:sepia(1) saturate(2.1) hue-rotate(345deg) brightness(1.08)}
+.slot .slot-icon.stone-tool{filter:grayscale(1) contrast(1.25) brightness(1.15)}
+.slot .slot-icon.plank-icon{filter:sepia(.55) saturate(1.35) brightness(1.2)}
+.slot .slot-name{max-width:100%;padding:0 3px;font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:#e5e9df}
+.slot .slot-count{position:absolute;right:6px;bottom:4px;font-weight:bold;font-size:13px;color:#fff}
+#bagSlots .slot{min-height:76px;border-color:#718675;background:linear-gradient(145deg,#34483b,#202f26)}
+#bagSlots{margin:0;max-height:34vh;overflow-y:auto;padding:3px 5px 8px;align-content:start}
 #hotbar{position:fixed;z-index:2;left:50%;bottom:18px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(8,58px);gap:5px;padding:6px;background:#17211ddd;border:2px solid #829187;border-radius:8px}
 #hotbar .slot{width:58px;height:58px;min-height:58px}
-#bagSlots .slot{min-height:58px}
+#bagSlots .slot{min-height:68px}#bagSlots{margin-bottom:0}
 #hotbar .slot .slot-name{display:none}
 #hotbar .slot .slot-icon{font-size:25px}
 #hotbar .slot.active{outline:3px solid #f0d977;border-color:#fff}
-@media(max-width:700px){.slot-grid{grid-template-columns:repeat(4,minmax(0,1fr))}#inventory{width:96vw;max-height:76vh;padding:10px}.inventory-layout{grid-template-columns:1fr;gap:10px}#recipes{max-height:24vh}#hotbar{grid-template-columns:repeat(8,minmax(32px,1fr));width:96vw;gap:3px;bottom:8px;padding:4px}#hotbar .slot{width:auto;height:48px;min-height:48px}#hotbar .slot .slot-icon{font-size:20px}}
+@media(max-width:700px){#housingToggle{right:12px;top:56px}#housingPanel{inset:2vh 2vw;padding:10px}.housing-grid{grid-template-columns:1fr}#inventory{top:3vh;bottom:82px;width:96vw;padding:10px}.inventory-layout{gap:9px}.inventory-section{padding:10px}.inventory-section-head{align-items:flex-start;flex-wrap:wrap}#recipes{grid-template-columns:repeat(2,minmax(0,1fr));max-height:27vh}.recipe{min-height:58px;padding:7px}.recipe>span{font-size:11px;gap:6px}.recipe .recipe-icon{flex-basis:29px;height:29px;font-size:17px}.recipe small{font-size:9px}.slot-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#bagSlots{max-height:27vh}#hotbar{grid-template-columns:repeat(8,minmax(32px,1fr));width:96vw;gap:3px;bottom:8px;padding:4px}#hotbar .slot{width:auto;height:48px;min-height:48px}#hotbar .slot .slot-icon{font-size:20px}}
 #help{position:fixed;bottom:12px;left:12px;background:#101820e8;padding:11px 14px;border-radius:6px;font-size:12px;line-height:1.7}
+#itemTooltip{position:fixed;z-index:10;display:none;pointer-events:none;background:#101915f2;border:1px solid #d4dcae;border-radius:6px;padding:8px 12px;color:#fff;font-weight:bold;font-size:13px;box-shadow:0 5px 18px #0009;white-space:nowrap}#itemTooltip.visible{display:block}
 #message{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#101820ed;padding:12px 22px;border-radius:6px;pointer-events:none;text-align:center;max-width:80%;border:1px solid #657b70}
 #prompt{position:fixed;left:50%;top:65%;transform:translateX(-50%);background:#101820dd;padding:8px 14px;border-radius:5px;font-size:13px;pointer-events:none}
 #overlay{position:fixed;inset:0;background:#101820ed;display:flex;align-items:center;justify-content:center;z-index:5}
@@ -56,15 +78,17 @@ h3{margin:0;color:#c7e6cb;font-size:18px;letter-spacing:1px}
 .hidden{display:none!important}
 @media(max-width:700px){
  #inventoryToggle{top:auto;bottom:calc(48vh + 22px);right:12px}
- #inventory{top:auto;bottom:12px;right:12px;width:min(220px,calc(100vw - 24px));max-height:48vh}
+ #inventory{top:3vh;bottom:82px;left:50%;right:auto;transform:translateX(-50%);width:96vw;max-height:none}
  #help{max-width:180px;font-size:10px}
  .stat{min-width:85px;padding:7px}
+ #recipes{grid-template-columns:1fr}
 }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
+<button id="housingToggle" type="button" onclick="toggleHousing()">🏠 Housing (H)</button>
 <button id="inventoryToggle" type="button" onclick="toggleInventory()" aria-controls="inventory" aria-expanded="false">🎒 Inventory (I)</button>
 <div id="hud">
  <div class="stat"><small>❤️ HEALTH</small><div class="bar"><div id="health" class="fill"></div></div></div>
@@ -76,15 +100,20 @@ h3{margin:0;color:#c7e6cb;font-size:18px;letter-spacing:1px}
 <div id="inventory" class="hidden">
  <div class="panel-head"><h3>🎒 INVENTORY</h3><button class="panel-close" onclick="toggleInventory(false)" aria-label="Close inventory">×</button></div>
  <div class="inventory-layout">
-  <section><div class="section-label">INVENTORY — 8+ SLOTS</div><div id="bagSlots" class="slot-grid"></div>
-   <div class="section-label">RESOURCES</div><div id="resourceList" class="resource-list"></div>
-   <div class="section-label">HOTBAR — 8 SLOTS</div><div class="section-label" style="font-weight:normal;letter-spacing:0">Items stack without a limit for now.</div><div id="menuHotbar" class="slot-grid"></div>
-   <div id="queueInfo">Choose a recipe, then click a hotbar or empty inventory slot to craft it.</div>
+  <section class="inventory-section" id="craftingSection">
+   <div class="inventory-section-head"><div><div class="section-label">⚒ CRAFTING WORKBENCH</div><div class="section-hint">Choose a recipe, then select an empty inventory slot. Plank-built pieces need a carpentry bench.</div></div><input id="craftSearch" type="search" placeholder="⌕  Search recipes..." oninput="renderRecipes()" aria-label="Search crafting recipes"></div>
+   <div id="recipes"></div><div id="queueInfo">Choose a recipe to begin crafting.</div>
   </section>
-  <section><div class="section-label">CRAFTING</div><input id="craftSearch" type="search" placeholder="Search all recipes..." oninput="renderRecipes()"><div id="recipes"></div></section>
+  <section class="inventory-section" id="storageSection">
+   <div class="inventory-section-head"><div><div class="section-label">▦ YOUR INVENTORY</div><div class="section-hint">All carried resources, tools and crafted items.</div></div><div class="section-hint">Drag an item onto the hotbar at the bottom to equip it.</div></div>
+   <div id="bagSlots" class="slot-grid"></div>
+  </section>
  </div>
 </div>
 <div id="hotbar" aria-label="Hotbar"></div>
+<div id="itemTooltip" role="status" aria-live="polite"></div>
+<div id="chestPanel" class="hidden" style="position:fixed;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);background:#18231f;border:2px solid #718b79;border-radius:9px;padding:16px"><div class="panel-head"><h3>📦 STORAGE</h3><button class="panel-close" onclick="closeChest()">×</button></div><div id="chestContent"></div></div>
+<div id="housingPanel" class="hidden"><div class="panel-head"><h3>🏠 HOME MANAGEMENT</h3><button class="panel-close" onclick="toggleHousing(false)" aria-label="Close housing">×</button></div><div id="housingContent"></div></div>
 
 <div id="help">
  <b>CONTROLS</b><br>
@@ -94,8 +123,9 @@ h3{margin:0;color:#c7e6cb;font-size:18px;letter-spacing:1px}
  Drag left click : Preview and place multiple blocks<br>
  F : Eat berries / cooked food<br>
  Q : Attack<br>
- I : Open / close inventory<br>
- 1-8 : Select hotbar slot<br>
+ I : Inventory · H : Housing inspection · E : Interact<br>
+ B : Toggle building mode · V : Toggle house outlines<br>
+ Mouse wheel / 1-8 : Select hotbar item (shows item name)<br>
 </div>
 
 <div id="prompt" class="hidden"></div>
@@ -172,6 +202,7 @@ let day=1,time=480;
 let lastTime=0,attackCooldown=0;
 let messageTimer=0,dead=false;
 let regenTimer=0;
+let detectedHouses=[];let potentialHouses=[];let currentHouseId=null;let housingOverlay=true;let lastAutoSave=0;let chestOpen=null;let housingScanTimer=0;let viewHouseId=null;
 let mouseAction={button:-1,screenX:0,screenY:0,elapsed:0,dragCells:[],lastCell:null};
 let miningTarget=null,miningProgress=0;
 let mouseWorld={x:0,y:0},mouseLastMoved=0;
@@ -182,27 +213,32 @@ const recipes=[
  {name:"Stone axe",cost:{wood:3,stone:2},tool:"axe"},
  {name:"Stone pickaxe",cost:{wood:3,stone:3},tool:"pickaxe"},
  {name:"Campfire",cost:{wood:5,stone:3,sticks:2},structure:"fire"},
- {name:"Wooden wall",cost:{wood:2},structure:"wall",layer:"background"},
- {name:"Wooden floor",cost:{wood:2},structure:"floor"},
+ {name:"Rough wood wall",cost:{wood:1},structure:"wall",layer:"background"},
+ {name:"Rough wood floor",cost:{wood:1},structure:"floor"},
  {name:"Carpentry bench",cost:{wood:8,stone:2},structure:"bench"},
  {name:"Wooden planks (2)",cost:{wood:2},output:"plank",amount:2,bench:true},
- {name:"Wooden door",cost:{plank:3},structure:"door",bench:true},
+ {name:"Wooden plank wall",cost:{plank:2},structure:"supportWall",bench:true},
+ {name:"Wooden plank floor",cost:{plank:1},structure:"plankFloor",bench:true},
+ {name:"Wooden door",cost:{plank:1},structure:"door",bench:true},
+ {name:"Wooden roof",cost:{plank:1},structure:"roof",bench:true},
  {name:"Wooden chair",cost:{plank:2},structure:"chair",bench:true},
- {name:"Wood block",cost:{wood:1},output:"woodBlock"},
- {name:"Wooden roof",cost:{wood:4},structure:"roof"},
- {name:"Bed",cost:{wood:6,fiber:4},structure:"bed"},
- {name:"Wooden chest",cost:{wood:8,stone:2},structure:"chest"},
+ {name:"Wooden table",cost:{plank:3},structure:"table",bench:true},
+ {name:"Wooden plant pot",cost:{plank:1,flowers:2},structure:"plant",bench:true},
+ {name:"Bed",cost:{plank:3,fiber:4},structure:"bed",bench:true},
+ {name:"Wooden chest",cost:{plank:3},structure:"chest",bench:true},
+ {name:"Large chest",cost:{plank:6,stone:2},structure:"largeChest",bench:true},
+ {name:"Reinforced chest",cost:{plank:5,stone:5,ore:2},structure:"reinforcedChest",bench:true},
  {name:"Cooked food",cost:{food:1},food:true},
  {name:"Small rucksack",cost:{wood:6,fiber:4},pack:4,output:"smallPack"},
  {name:"Medium rucksack",cost:{wood:10,fiber:8},pack:8,output:"mediumPack"},
  {name:"Large rucksack",cost:{wood:16,fiber:12,ore:4},pack:16,output:"largePack"}
 ];
 const RESOURCE_SLOTS=["wood","stone","sticks","dirt","fiber","berries","flowers","ore","food"];
-let bagSlots=Array(8).fill(null),hotbarSlots=Array(8).fill(null);
+let bagSlots=Array(24).fill(null),hotbarSlots=Array(8).fill(null);
 let activeHotbar=0,selectedRecipe=-1,queuedCrafts=0,selectedBagIndex=-1;
 let craftedCounts={};
-const itemNames={wood:"Wood",stone:"Stone",sticks:"Sticks",dirt:"Dirt",fiber:"Fiber",berries:"Berries",flowers:"Flowers",ore:"Ore",food:"Food",plank:"Wooden planks",woodBlock:"Wood block",woodAxe:"Wooden axe",woodPickaxe:"Wooden pickaxe",axe:"Stone axe",pickaxe:"Stone pickaxe",fire:"Campfire",wall:"Wooden wall",floor:"Wooden floor",door:"Wooden door",roof:"Wooden roof",bed:"Bed",chest:"Wooden chest",bench:"Carpentry bench",chair:"Wooden chair",smallPack:"Small rucksack",mediumPack:"Medium rucksack",largePack:"Large rucksack"};
-const itemIcons={wood:"🪵",stone:"🪨",sticks:"🥢",dirt:"🟫",fiber:"🌿",berries:"🫐",flowers:"🌼",ore:"⛏️",food:"🍖",woodAxe:"🪓",woodPickaxe:"⛏️",axe:"🪓",pickaxe:"⛏️",fire:"🔥",wall:"🧱",floor:"🪵",door:"🚪",roof:"🏠",bed:"🛏️",chest:"📦",bench:"🪚",chair:"🪑",plank:"🪵",woodBlock:"🪵",smallPack:"🎒",mediumPack:"🎒",largePack:"🎒"};
+const itemNames={wood:"Wood",stone:"Stone",sticks:"Sticks",dirt:"Dirt",fiber:"Fiber",berries:"Berries",flowers:"Flowers",ore:"Ore",food:"Food",plank:"Wooden planks",woodBlock:"Wood block",woodAxe:"Wooden axe",woodPickaxe:"Wooden pickaxe",axe:"Stone axe",pickaxe:"Stone pickaxe",fire:"Campfire",wall:"Rough wood wall",supportWall:"Wooden plank wall",floor:"Rough wood floor",plankFloor:"Wooden plank floor",door:"Wooden door",roof:"Wooden roof",bed:"Bed",chest:"Wooden chest",largeChest:"Large chest",reinforcedChest:"Reinforced chest",bench:"Carpentry bench",chair:"Wooden chair",table:"Wooden table",plant:"Wooden plant pot",smallPack:"Small rucksack",mediumPack:"Medium rucksack",largePack:"Large rucksack"};
+const itemIcons={wood:"🪵",stone:"🪨",sticks:"🥢",dirt:"🟫",fiber:"🌿",berries:"🫐",flowers:"🌼",ore:"⛏️",food:"🍖",woodAxe:"🪓",woodPickaxe:"⛏️",axe:"🪓",pickaxe:"⛏️",fire:"🔥",wall:"🪵",supportWall:"🪵",floor:"🪵",plankFloor:"🪵",door:"🚪",roof:"🏠",bed:"🛏️",chest:"📦",largeChest:"🧰",reinforcedChest:"🔒",bench:"🪚",chair:"🪑",table:"🪑",plant:"🪴",plank:"🪵",woodBlock:"🪵",smallPack:"🎒",mediumPack:"🎒",largePack:"🎒"};
 
 
 function surfaceAt(x){
@@ -218,7 +254,7 @@ function terrainSolidAt(worldX,worldY){
 }
 function solidStructureAtCell(col,row){
  const x=col*TILE,y=row*TILE;
- return structures.some(st=>st.x===x&&st.cellY===y&&["dirt","stone","woodBlock","wall","door"].includes(st.type));
+ return structures.some(st=>st.x===x&&st.cellY===y&&(["dirt","stone","woodBlock","supportWall","roof"].includes(st.type)||(st.type==="door"&&!st.open)));
 }
 function solidWorldCell(col,row){
  if(col<0||col>=WORLD_TILES||row<0)return false;
@@ -276,9 +312,10 @@ function startGame(){
  document.getElementById("overlay").classList.add("hidden");
  gameStarted=true;
  dead=false;
- generate();
+ if(!loadWorld())generate();
  show("You wake in an unfamiliar wilderness. Gather fallen logs for wood and sticks, then craft wooden tools!");
  updateUI();
+ saveWorld();
 }
 
 function show(t){
@@ -289,10 +326,10 @@ function show(t){
 }
 
 function canAfford(cost){
- return Object.entries(cost).every(([k,v])=>(inv[k]||0)>=v);
+ return Object.entries(cost).every(([k,v])=>itemCount(k)>=v);
 }
 function pay(cost){
- for(let [k,v] of Object.entries(cost))inv[k]-=v;
+ for(let [k,v] of Object.entries(cost))setItemCount(k,itemCount(k)-v);
 }
 
 
@@ -308,10 +345,8 @@ function setItemCount(id,value){
 function slotMarkup(id,area,index){
  const count=itemCount(id),name=id?(itemNames[id]||id):"Empty",icon=id?(itemIcons[id]||"📦"):"＋";
  const active=area==="hotbar"&&index===activeHotbar;
- return `<button class="slot${active?" active":""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" title="${name}"><span class="slot-icon">${icon}</span><span class="slot-name">${name}</span>${id?`<span class="slot-count">${count}</span>`:""}</button>`;
-}
-function renderResources(){
- document.getElementById("resourceList").innerHTML=RESOURCE_SLOTS.map(id=>`<span>${itemIcons[id]} ${itemNames[id]} <b>${inv[id]||0}</b></span>`).join("");
+ const iconClass=id==="woodAxe"||id==="woodPickaxe"?"wood-tool":id==="axe"||id==="pickaxe"?"stone-tool":id==="plank"?"plank-icon":"";
+ return `<button class="slot${active?" active":""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" aria-label="${name}" title="${name}"><span class="slot-icon ${iconClass}">${icon}</span><span class="slot-name">${name}</span>${id?`<span class="slot-count">${count}</span>`:""}</button>`;
 }
 function syncSlots(){
  const owned=[];
@@ -319,37 +354,67 @@ function syncSlots(){
  for(const [id,count] of Object.entries(craftedCounts))if(count>0&&!owned.includes(id))owned.push(id);
  for(const [id,on] of Object.entries(tools))if(on&&!owned.includes(id))owned.push(id);
  const valid=new Set(owned);
+ // Keep existing hotbar assignments, but never auto-fill the hotbar with gathered resources.
  hotbarSlots=hotbarSlots.map(id=>id&&valid.has(id)?id:null);
  bagSlots=bagSlots.map(id=>id&&valid.has(id)?id:null);
  const placed=new Set([...hotbarSlots,...bagSlots].filter(Boolean));
  for(const id of owned){
   if(placed.has(id))continue;
-  let index=hotbarSlots.indexOf(null);
-  if(index>=0){hotbarSlots[index]=id;placed.add(id);continue;}
-  index=bagSlots.indexOf(null);
-  if(index>=0){bagSlots[index]=id;placed.add(id);}
+  let index=bagSlots.indexOf(null);
+  if(index<0){bagSlots.push(null);index=bagSlots.length-1;}
+  bagSlots[index]=id;
+  placed.add(id);
  }
 }
 function renderSlots(){
  syncSlots();
  document.getElementById("bagSlots").innerHTML=bagSlots.map((id,i)=>slotMarkup(id,"bag",i)).join("");
- document.getElementById("menuHotbar").innerHTML=hotbarSlots.map((id,i)=>slotMarkup(id,"hotbar",i)).join("");
  document.getElementById("hotbar").innerHTML=hotbarSlots.map((id,i)=>slotMarkup(id,"hotbar",i)).join("");
- renderResources();
 }
+
+let itemTooltipTimer=null;
+function showItemTooltip(id,x=null,y=null,sticky=false){
+ const el=document.getElementById("itemTooltip");if(!el)return;
+ if(!id){el.classList.remove("visible");return;}
+ el.textContent=`${itemIcons[id]||"📦"} ${itemNames[id]||id}`;
+ el.classList.add("visible");
+ const left=x===null?Math.max(12,(W-el.offsetWidth)/2):Math.max(8,Math.min(W-el.offsetWidth-8,x+14));
+ const top=y===null?Math.max(8,H-112):Math.max(8,Math.min(H-42,y+14));
+ el.style.left=left+"px";el.style.top=top+"px";
+ if(itemTooltipTimer)clearTimeout(itemTooltipTimer);
+ if(sticky)itemTooltipTimer=setTimeout(()=>el.classList.remove("visible"),1500);
+}
+function announceSelectedItem(){showItemTooltip(selectedItem(),null,null,true);}
+document.addEventListener("mouseover",e=>{
+ const slot=e.target.closest?.(".slot[data-slot-area][data-slot-index]");if(!slot)return;
+ const slots=slot.dataset.slotArea==="bag"?bagSlots:hotbarSlots;
+ showItemTooltip(slots[Number(slot.dataset.slotIndex)],e.clientX,e.clientY,false);
+});
+document.addEventListener("mousemove",e=>{
+ const slot=e.target.closest?.(".slot[data-slot-area][data-slot-index]");if(!slot)return;
+ const slots=slot.dataset.slotArea==="bag"?bagSlots:hotbarSlots;
+ showItemTooltip(slots[Number(slot.dataset.slotIndex)],e.clientX,e.clientY,false);
+});
+document.addEventListener("mouseout",e=>{
+ const from=e.target.closest?.(".slot[data-slot-area][data-slot-index]");
+ const to=e.relatedTarget?.closest?.(".slot[data-slot-area][data-slot-index]");
+ if(from&&!to)showItemTooltip(null);
+});
+
 function renderRecipes(){
  const search=(document.getElementById("craftSearch")?.value||"").trim().toLowerCase();
  const list=recipes.map((r,i)=>({r,i})).filter(({r})=>`${r.name} ${Object.entries(r.cost).map(([k,v])=>v+" "+k).join(" ")}`.toLowerCase().includes(search));
  document.getElementById("recipes").innerHTML=list.map(({r,i})=>{
-  const owned=r.tool&&tools[r.tool],locked=!!r.bench&&!structures.some(st=>st.type==="bench"),ready=canAfford(r.cost)&&!owned&&!locked;
+  const owned=r.tool&&tools[r.tool],locked=!!r.bench&&!structures.some(st=>st.type==="bench"&&Math.abs(st.x-player.x)<150),ready=canAfford(r.cost)&&!owned&&!locked;
   const cost=Object.entries(r.cost).map(([k,v])=>v+" "+k).join(", ")+(r.pack?` · +${r.pack} inventory slots`:"");
-  return `<button class="recipe ${ready?"ready":"unready"} ${selectedRecipe===i?"chosen":""}" onclick="chooseRecipe(${i})"><span>${r.name}<small>${cost}${owned?" · Already owned":""}</small></span><b>${selectedRecipe===i?"×"+queuedCrafts:(locked?"🔒":(ready?"✓":"✕"))}</b></button>`;
+  const output=recipeOutput(r),icon=itemIcons[output]||"⚒";
+  return `<button class="recipe ${ready?"ready":"unready"} ${selectedRecipe===i?"chosen":""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}${owned?" · Already owned":""}</small></span></span><b>${selectedRecipe===i?"×"+queuedCrafts:(locked?"🔒":(ready?"✓":"✕"))}</b></button>`;
  }).join("")||'<div class="item">No matching recipes.</div>';
 }
 function updateUI(){
  updateHUD();renderSlots();renderRecipes();
  const info=document.getElementById("queueInfo");
- if(info)info.textContent=selectedRecipe>=0?`Selected: ${recipes[selectedRecipe].name} · queued: ${queuedCrafts}. Click a slot to craft.`:"Choose a recipe, then click a hotbar or inventory slot to craft it.";
+ if(info)info.textContent=selectedRecipe>=0?`Selected: ${recipes[selectedRecipe].name} · queued: ${queuedCrafts}. Click a slot to craft.`:"Choose a recipe, then click an empty inventory slot to receive it.";
 }
 function chooseRecipe(i){
  if(!recipes[i])return;
@@ -361,6 +426,7 @@ function clickSlot(area,index){
  const slots=area==="bag"?bagSlots:hotbarSlots;
  if(selectedRecipe>=0){
   const r=recipes[selectedRecipe],output=recipeOutput(r),current=slots[index];
+  if(r.bench&&!structures.some(st=>st.type==="bench"&&Math.abs(st.x-player.x)<150)){show("You must be near a Carpentry Bench to craft this.");return;}
   if(current&&current!==output){show("That slot is occupied. Choose an empty slot or the same item.");return;}
   let made=0;
   for(let n=0;n<Math.max(1,queuedCrafts);n++){
@@ -378,7 +444,7 @@ function clickSlot(area,index){
    slots[index]=output;made++;
   }
   show(made?`Crafted ${made} ${r.name}${made===1?"":"s"}.`:(r.tool&&tools[r.tool]?"You already have this tool.":"Not enough materials to craft this."));
-  selectedRecipe=-1;queuedCrafts=0;updateUI();return;
+  selectedRecipe=-1;queuedCrafts=0;updateUI();saveWorld();return;
  }
  if(area==="bag"){selectedBagIndex=index;updateUI();return;}
  activeHotbar=index;
@@ -406,7 +472,7 @@ function objectAt(point){
  for(let i=objects.length-1;i>=0;i--){
   const o=objects[i],x=o.x,y=o.y;
   let hit=false;
-  if(o.type==="tree")hit=point.x>=x-20&&point.x<=x+55&&point.y>=y-110&&point.y<=y-2;
+  if(o.type==="tree")hit=point.x>=x-32&&point.x<=x+86&&point.y>=y-142&&point.y<=y+2;
   else if(o.type==="rock"||o.type==="ore")hit=point.x>=x-4&&point.x<=x+40&&point.y>=y-38&&point.y<=y+5;
   else hit=point.x>=x-5&&point.x<=x+38&&point.y>=y-42&&point.y<=y+5;
   if(hit)return o;
@@ -418,7 +484,7 @@ function canReach(point){
  return Math.abs(point.x-px)<=170&&Math.abs(point.y-py)<=145;
 }
 function selectedItem(){return hotbarSlots[activeHotbar];}
-function isPlaceableItem(id){return ["fire","wall","floor","door","roof","bed","chest","bench","chair","woodBlock","wood","dirt","stone"].includes(id);}
+function isPlaceableItem(id){return ["fire","wall","supportWall","floor","plankFloor","door","roof","bed","chest","largeChest","reinforcedChest","bench","chair","table","plant","woodBlock","wood","dirt","stone"].includes(id);}
 function selectedTool(){
  const id=selectedItem();
  if(["woodAxe","axe","woodPickaxe","pickaxe"].includes(id))return id;
@@ -429,7 +495,7 @@ function requiredToolFor(type){
  if(type==="dirt"||type==="stone")return ["woodPickaxe","pickaxe"];
  if(type==="rock")return ["woodPickaxe","pickaxe"];
  if(type==="ore")return ["pickaxe"];
- if(["wall","door","floor","roof","bench","chair","bed","chest","fire","woodBlock"].includes(type))return ["woodAxe","axe"];
+ if(["wall","supportWall","door","floor","plankFloor","roof","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","woodBlock"].includes(type))return ["woodAxe","axe"];
  return [];
 }
 function toolIsCorrect(type){
@@ -512,9 +578,9 @@ function digTarget(target){
  else if(type==="log"){drop("wood",2);drop("sticks",1);}
  else if(target.kind==="structure"&&type==="stone")drop("stone",1);
  else if(target.kind==="structure"&&type==="dirt")drop("dirt",1);
- else if(target.kind==="structure"&&["wall","door","floor","roof","bench","chair","woodBlock"].includes(type))drop("wood",1);
+ else if(target.kind==="structure"&&["wall","supportWall","door","floor","plankFloor","roof","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","woodBlock"].includes(type))drop("wood",1);
  miningTarget=null;miningProgress=0;mouseAction.elapsed=0;
- updateUI();return true;
+ updateUI();detectHouses();saveWorld();return true;
 }
 function digAt(point){const t=getDigTarget(point);return t?digTarget(t):false;}
 function placementInterval(id){
@@ -643,6 +709,14 @@ function interact(){
  updateUI();
 }
 
+function renderChest(){
+ if(!chestOpen)return;const cap=chestOpen.type==='chest'?12:chestOpen.type==='largeChest'?24:36;const stored=chestOpen.storage||{};
+ const rows=RESOURCE_SLOTS.map(id=>{const have=inv[id]||0,inside=stored[id]||0;return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #ffffff20"><span>${itemIcons[id]} ${itemNames[id]} · ${have} carried / ${inside} stored</span><span><button onclick="chestTransfer('${id}',1)">Store 1</button> <button onclick="chestTransfer('${id}',-1)">Take 1</button></span></div>`;}).join('');
+ document.getElementById('chestContent').innerHTML=`<p class="housing-small">Capacity: ${Object.values(stored).reduce((a,b)=>a+b,0)}/${cap} items. Stored items remain in this chest and are saved with the world.</p>${rows}`;
+}
+function chestTransfer(id,direction){if(!chestOpen)return;const cap=chestOpen.type==='chest'?12:chestOpen.type==='largeChest'?24:36;const stored=chestOpen.storage||(chestOpen.storage={});const total=Object.values(stored).reduce((a,b)=>a+b,0);if(direction>0){if((inv[id]||0)<1){show('You do not have any '+itemNames[id]+'.');return;}if(total>=cap){show('This chest is full.');return;}inv[id]--;stored[id]=(stored[id]||0)+1;}else{if((stored[id]||0)<1){show('There is none of that item stored here.');return;}stored[id]--;inv[id]=(inv[id]||0)+1;}updateUI();renderChest();saveWorld();}
+function closeChest(){document.getElementById('chestPanel').classList.add('hidden');chestOpen=null;}
+
 function eat(){
  if(inv.berries>0){
   inv.berries--;
@@ -678,15 +752,105 @@ function attack(){
  updateUI();
 }
 
-function insideShelter(){
- return structures.some(s=>
-  (s.type==="wall"||s.type==="door")&&
-  Math.abs(s.x-player.x)<110
- );
+function structureAtCell(col,row){return structures.find(s=>Math.round(s.x/TILE)===col&&Math.round(s.cellY/TILE)===row&&(s.layer||"foreground")==="foreground")||structures.find(s=>Math.round(s.x/TILE)===col&&Math.round(s.cellY/TILE)===row&&s.layer==="background");}
+function detectHouses(){
+ const found=[];let id=0;
+ // Start only from actual floor tiles; this keeps inspection inexpensive during play.
+ const floorTiles=structures.filter(s=>(s.type==="floor"||s.type==="plankFloor"));
+ for(const base of floorTiles){
+  const left=Math.round(base.x/TILE)-1,bottom=Math.round(base.cellY/TILE);
+  if(left<0||left>=WORLD_TILES)continue;
+  for(let width=3;width<=12;width++){
+   const right=left+width+1;
+   if(right>=WORLD_TILES)continue;
+   if(!Array.from({length:width},(_,i)=>structureAtCell(left+1+i,bottom)).every(s=>s&&(s.type==="floor"||s.type==="plankFloor")))continue;
+   for(let height=3;height<=8;height++){
+   const top=bottom-height-1;if(top<0)continue;
+   const floor=Array.from({length:width},(_,i)=>structureAtCell(left+1+i,bottom));
+   const roof=Array.from({length:width},(_,i)=>structureAtCell(left+1+i,top));
+   if(!floor.every(s=>s&&(s.type==="floor"||s.type==="plankFloor"))||!roof.every(s=>s&&s.type==="roof"))continue;
+   const leftSide=Array.from({length:height},(_,i)=>structureAtCell(left,top+1+i));
+   const rightSide=Array.from({length:height},(_,i)=>structureAtCell(right,top+1+i));
+   const validSide=a=>a.every(s=>s&&["supportWall","woodBlock","stone","dirt"].includes(s.type))||a.filter(s=>s?.type==="door").length===1&&a.every(s=>s&&["supportWall","woodBlock","stone","dirt","door"].includes(s.type));
+   if(!validSide(leftSide)||!validSide(rightSide))continue;
+   const sideDoors=[...leftSide,...rightSide].filter(s=>s.type==="door");if(!sideDoors.length)continue;
+   const interior=[];for(let y=top+1;y<bottom;y++)for(let x=left+1;x<=right-1;x++)interior.push({x,y,s:structureAtCell(x,y)});
+   const px=Math.floor((player.x+player.w/2)/TILE),py=Math.floor((player.y+player.h/2)/TILE);
+   const contains=px>left&&px<right&&py>top&&py<bottom;
+   const furniture=interior.filter(v=>v.s&&["bed","chair","table","fire","plant","chest","largeChest","reinforcedChest","bench"].includes(v.s.type)).map(v=>v.s);
+   const backgroundCount=interior.filter(v=>structures.some(s=>s.x===v.x*TILE&&s.cellY===v.y*TILE&&s.layer==="background"&&s.type==="wall")).length;
+   const total=interior.length;const bgRatio=total?backgroundCount/total:0;
+   const structural=22+bgRatio*8,space=Math.max(0,15-Math.max(0,total-48)*.6);
+   const furnitureScore=Math.min(30,furniture.reduce((n,s)=>n+({bed:8,chair:4,table:5,fire:7,plant:4,chest:2,largeChest:3,reinforcedChest:3,bench:2}[s.type]||0),0));
+   const lighting=furniture.some(s=>s.type==="fire")?15:0;
+   const decoration=Math.min(10,furniture.filter(s=>s.type==="plant").length*5);
+   const score=Math.max(0,Math.min(100,Math.round(structural+space+furnitureScore+lighting+decoration)));
+   const level=score<20?"No Shelter":score<40?"Basic Shelter":score<60?"Simple Home":score<80?"Comfortable Home":"Excellent Home";
+   found.push({id:++id,left,right,top,bottom,width,height,interior,furniture,contains,score,level,bgRatio,backgroundCount,total,doors:sideDoors.length});
+   }
+  }
+ }
+ // Deduplicate nested/overlapping detections by exact footprint.
+ const unique=new Map();for(const h of found)unique.set([h.left,h.right,h.top,h.bottom].join(":"),h);
+ detectedHouses=[...unique.values()];currentHouseId=(detectedHouses.find(h=>h.contains)||{}).id||null;
+ // Also identify partially built room footprints so the optional world outline can guide construction.
+ potentialHouses=[];
+ const byRow=new Map();
+ for(const st of floorTiles){const row=Math.round(st.cellY/TILE),col=Math.round(st.x/TILE);if(!byRow.has(row))byRow.set(row,[]);byRow.get(row).push(col);}
+ for(const [bottom,colsRaw] of byRow){
+  const cols=[...new Set(colsRaw)].sort((a,b)=>a-b);let run=[];const runs=[];
+  for(const col of cols){if(run.length&&col!==run[run.length-1]+1){if(run.length>=3&&run.length<=12)runs.push(run);run=[];}run.push(col);}if(run.length>=3&&run.length<=12)runs.push(run);
+  for(const segment of runs){
+   const left=segment[0]-1,right=segment[segment.length-1]+1,width=segment.length;let best=null;
+   for(let height=3;height<=8;height++){
+    const top=bottom-height-1,roof=segment.filter(col=>structureAtCell(col,top)?.type==='roof').length;
+    const sideCount=(side)=>Array.from({length:height},(_,i)=>structureAtCell(side,top+1+i)).filter(st=>st&&['supportWall','woodBlock','stone','dirt','door'].includes(st.type)).length;
+    const leftCount=sideCount(left),rightCount=sideCount(right),doors=[left,right].flatMap(side=>Array.from({length:height},(_,i)=>structureAtCell(side,top+1+i))).filter(st=>st?.type==='door').length;
+    const progress=roof+leftCount+rightCount+doors;
+    if(progress>0&&(!best||progress>best.progress))best={left,right,top,bottom,width,height,roof,leftCount,rightCount,doors,progress};
+   }
+   if(best&&!detectedHouses.some(h=>h.left===best.left&&h.right===best.right&&h.top===best.top&&h.bottom===best.bottom))potentialHouses.push(best);
+  }
+ }
+ return detectedHouses;
+}
+function currentHouse(){return detectedHouses.find(h=>h.contains)||null;}
+function insideShelter(){return !!currentHouse();}
+function housingBonus(kind){const h=currentHouse();if(!h)return 0;return h.furniture.some(s=>s.type===kind)?1:0;}
+function furnitureScoreForDisplay(h){return Math.min(30,h.furniture.reduce((n,s)=>n+({bed:8,chair:4,table:5,fire:7,plant:4,chest:2,largeChest:3,reinforcedChest:3,bench:2}[s.type]||0),0));}
+function renderHousing(){
+ detectHouses();const root=document.getElementById("housingContent");if(!root)return;
+ const h=detectedHouses.find(v=>v.id===viewHouseId)||currentHouse()||detectedHouses[0];
+ if(!h){const p=potentialHouses[0];const checklist=p?`<ul><li>Floor row: complete (${p.width} tiles)</li><li>Roof: ${p.roof}/${p.width} tiles</li><li>Left structural wall: ${p.leftCount}/${p.height} tiles</li><li>Right structural wall: ${p.rightCount}/${p.height} tiles</li><li>Door: ${p.doors?'placed':'missing'}</li><li>Background walls: add these for full interior finish</li></ul>`:'<ul><li>Build a continuous floor row</li><li>Add a matching roof row</li><li>Build continuous left and right structural walls</li><li>Place at least one door in a side wall</li><li>Add background walls for full interior finish</li></ul>';root.innerHTML=`<div class="housing-section"><b>Comfort: 0/100 — No Shelter</b><div class="house-meter"><span style="width:0%"></span></div><p>No complete home detected yet. ${p?'An incomplete room outline is highlighted in amber in the world.':'Start with a rectangular room.'}</p><div class="housing-small">Inspection checklist: ${checklist}Background walls never block movement. Place furniture inside the enclosed space.</div></div>`;return;}
+ const inside=currentHouse()?.id===h.id;let tiles='';
+ for(let y=h.top;y<=h.bottom;y++)for(let x=h.left;x<=h.right;x++){
+  const st=structureAtCell(x,y);let cls='',glyph='';
+  if(y===h.top){cls='roof';glyph='━';}else if(y===h.bottom){cls='floor';glyph='━';}else if(x===h.left||x===h.right){cls=st?.type==='door'?'door':'wall';glyph=st?.type==='door'?'🚪':'▥';}else if(st){cls='furniture';glyph=itemIcons[st.type]||'▪';}else if(structures.some(v=>v.x===x*TILE&&v.cellY===y*TILE&&v.layer==='background'&&v.type==='wall')){cls='wall';glyph='░';}
+  tiles+=`<span class="house-tile ${cls}" title="${st?.type||'interior'}">${glyph}</span>`;
+ }
+ const activeThisHouse=currentHouse()?.id===h.id;const furniture=h.furniture.map(s=>`<li style="opacity:${activeThisHouse?1:.45}">${itemIcons[s.type]||'▪'} ${itemNames[s.type]||s.type} — ${({bed:'Rest improves health recovery',chair:'Sitting restores stamina',table:'Eating at home improves meal benefit',fire:'Warmth and lighting',plant:'Decoration comfort',chest:'Storage',largeChest:'Expanded storage',reinforcedChest:'Secure storage',bench:'Crafting access'}[s.type]||'Home furnishing')} · ${activeThisHouse?'ACTIVE':'INACTIVE'}</li>`).join('')||'<li>No furniture placed inside.</li>'; 
+ const suggestions=[];if(h.bgRatio<.75)suggestions.push('Add background wooden walls for a finished interior.');if(!h.furniture.some(s=>s.type==='fire'))suggestions.push('Add a campfire for warmth and lighting.');if(!h.furniture.some(s=>s.type==='bed'))suggestions.push('Add a bed for better rest.');if(!h.furniture.some(s=>s.type==='plant'))suggestions.push('Add plants for decoration comfort.');if(h.score<80)suggestions.push('Improve the room and add useful furniture to raise comfort.');
+ root.innerHTML=`<div class="housing-grid"><section><div class="house-card"><b>${inside?'Your current home':'Detected home'}</b><div class="housing-small">Select house: <select onchange="viewHouseId=Number(this.value);renderHousing()">${detectedHouses.map(v=>`<option value="${v.id}" ${v.id===h.id?'selected':''}>House ${v.id} · ${v.score}/100</option>`).join('')}</select></div><div class="housing-small">Room ${h.width} × ${h.height} tiles · ${h.total} interior tiles · ${h.doors} door(s)</div><div class="house-map" style="grid-template-columns:repeat(${h.width+2},24px)">${tiles}</div><div class="housing-small">The miniature uses the actual placed tiles in this room.</div></div><div class="housing-section"><b>Comfort: ${h.score}/100 — ${h.level}</b><div class="house-meter"><span style="width:${h.score}%"></span></div><div class="housing-small">Structure ${Math.round(22+h.bgRatio*8)} · Furniture ${furnitureScoreForDisplay(h)} · Lighting ${h.furniture.some(s=>s.type==='fire')?15:0} · Space up to 15 · Decoration ${Math.min(10,h.furniture.filter(s=>s.type==='plant').length*5)}</div></div></section><section><div class="housing-section"><b>Furniture and active effects</b><ul>${furniture}</ul><div class="housing-small">Furniture bonuses only apply while you are inside the recognised house.</div></div><div class="housing-section"><b>Inspection and improvements</b><ul>${suggestions.map(v=>`<li>${v}</li>`).join('')||'<li>Excellent! Your home is well equipped.</li>'}</ul><div class="housing-small">House recognition requires a complete roof, floor, both side walls and a door. Background walls improve finish but never block movement.</div></div><button class="recipe ready" onclick="cycleHouse()">View next house (${detectedHouses.length} found)</button></section></div>`;
+}
+function cycleHouse(){if(!detectedHouses.length)return;const idx=detectedHouses.findIndex(h=>h.id===viewHouseId);viewHouseId=detectedHouses[(idx+1)%detectedHouses.length].id;renderHousing();}
+function toggleHousing(force){const panel=document.getElementById('housingPanel');const open=typeof force==='boolean'?force:panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);if(open)renderHousing();}
+function saveWorld(){if(!gameStarted)return;try{const data={version:3,seed,terrain,objects,structures,enemies,groundDrops,terrainBlocks:[...terrainBlocks],minedTerrain:[...minedTerrain],player,inv,tools,day,time,craftedCounts,bagSlots,hotbarSlots,activeHotbar};localStorage.setItem('wildernessSaveV3',JSON.stringify(data));}catch(e){console.warn('Save failed',e);}}
+function loadWorld(){try{const raw=localStorage.getItem('wildernessSaveV3')||localStorage.getItem('wildernessSaveV2');if(!raw)return false;const d=JSON.parse(raw);if(![2,3].includes(d.version)||!Array.isArray(d.terrain)||d.terrain.length!==WORLD_TILES)return false;seed=d.seed;terrain=d.terrain;objects=d.objects||[];structures=d.structures||[];enemies=d.enemies||[];groundDrops=d.groundDrops||[];terrainBlocks=new Map(d.terrainBlocks||[]);minedTerrain=new Set(d.minedTerrain||[]);Object.assign(player,d.player||{});Object.assign(inv,d.inv||{});Object.assign(tools,d.tools||{});day=d.day||1;time=d.time||480;craftedCounts=d.craftedCounts||{};bagSlots=Array.isArray(d.bagSlots)?d.bagSlots.slice():Array(24).fill(null);while(bagSlots.length<24)bagSlots.push(null);hotbarSlots=Array.isArray(d.hotbarSlots)?d.hotbarSlots.slice(0,8):Array(8).fill(null);while(hotbarSlots.length<8)hotbarSlots.push(null);activeHotbar=Number.isInteger(d.activeHotbar)?d.activeHotbar:0;return true;}catch(e){return false;}}
+function interactFurniture(){
+ const px=player.x+player.w/2,py=player.y+player.h/2;const near=structures.filter(s=>Math.abs(s.x+16-px)<58&&Math.abs(s.cellY+16-py)<65).sort((a,b)=>Math.abs(a.x+16-px)-Math.abs(b.x+16-px))[0];
+ if(!near){show('Nothing nearby to interact with.');return;}
+ if(['chest','largeChest','reinforcedChest'].includes(near.type)){if(!near.storage)near.storage={};chestOpen=near;renderChest();document.getElementById('chestPanel').classList.remove('hidden');return;}
+ if(near.type==='chair'){if(currentHouse()){player.stamina=Math.min(100,player.stamina+28);show('You rest in your chair. Stamina restored.');}else show('Furniture bonuses work inside a recognised home.');}
+ else if(near.type==='bed'){if(currentHouse()){player.health=Math.min(100,player.health+18);player.stamina=100;show('You rest in your bed. Health and stamina restored.');}else show('The bed is not inside a recognised home.');}
+ else if(near.type==='table'){if(currentHouse()&&inv.food>0){inv.food--;player.hunger=Math.min(100,player.hunger+60);player.health=Math.min(100,player.health+5);show('You enjoy a meal at home.');}else show('A meal at home needs cooked food and a recognised house.');}
+ else if(near.type==='bench')show('Carpentry bench ready. Bench recipes are unlocked.');else show('A useful part of your home.');
+ updateUI();saveWorld();
 }
 
 function update(dt){
  if(!gameStarted||dead)return;
+ for(const st of structures.filter(s=>s.type==="door")){const near=Math.abs((st.x+16)-(player.x+player.w/2))<31&&Math.abs((st.cellY+16)-(player.y+player.h/2))<48;st.open=near;}
+ housingScanTimer-=dt;if(housingScanTimer<=0){detectHouses();housingScanTimer=.35;if(!document.getElementById("housingPanel").classList.contains("hidden"))renderHousing();}
  for(let i=groundDrops.length-1;i>=0;i--){
   const d=groundDrops[i],cx=player.x+player.w/2,cy=player.y+player.h/2,dx=cx-d.x,dy=cy-d.y,dist=Math.hypot(dx,dy);
   const radius=6;
@@ -823,7 +987,7 @@ function update(dt){
    if(col<0||col>=WORLD_TILES)continue;
    const surfaceRow=terrain[col];
    for(let row=firstRow;row<=lastRow;row++){
-    if(solidWorldCell(col,row)){
+    if(solidWorldCell(col,row)||structures.some(st=>st.x===col*TILE&&st.cellY===row*TILE&&(st.type==="floor"||st.type==="plankFloor"))){
      const top=row*TILE;
      if(landingTop===null||top<landingTop)landingTop=top;
      break;
@@ -831,6 +995,15 @@ function update(dt){
    }
   }
   if(landingTop!==null){player.y=landingTop-player.h;player.vy=0;player.ground=true;}
+ }else{
+  const previousTop=player.y+player.h-player.h-player.vy*dt;
+  const nextTop=player.y;
+  const firstRow=Math.floor(nextTop/TILE),lastRow=Math.floor((previousTop-0.001)/TILE);
+  let ceilingBottom=null;
+  for(let col=Math.floor((player.x+2)/TILE);col<=Math.floor((player.x+player.w-2)/TILE);col++)for(let row=firstRow;row<=lastRow;row++){
+   if(solidWorldCell(col,row)){const bottom=(row+1)*TILE;if(ceilingBottom===null||bottom>ceilingBottom)ceilingBottom=bottom;break;}
+  }
+  if(ceilingBottom!==null){player.y=ceilingBottom;player.vy=0;}
  }
 
  // Survival
@@ -879,6 +1052,10 @@ function update(dt){
  camera.x=player.x+player.w/2-W/2;
  camera.y=player.y+player.h/2-H/2;
 
+ if(player.ground&&currentHouse()){
+  if(housingBonus('fire'))player.health=Math.min(100,player.health+dt*.05);
+ }
+ if(performance.now()-lastAutoSave>5000){saveWorld();lastAutoSave=performance.now();}
  if(messageTimer>0){
   messageTimer-=dt;
   if(messageTimer<=0)
@@ -897,21 +1074,19 @@ function update(dt){
 
 // Drawing helpers
 function drawTree(x,y){
- // Layered canopy, textured trunk, bark grooves and exposed roots.
- ctx.fillStyle="#51351f";
- ctx.fillRect(x+10,y-55,14,55);
- ctx.fillStyle="#805332";
- ctx.fillRect(x+13,y-53,8,51);
- ctx.fillStyle="#a97745";
- ctx.fillRect(x+15,y-48,3,40);
+ // Larger, more prominent mature trees. The same scale is used by the hitbox below.
+ ctx.save();ctx.translate(x,y);ctx.scale(1.55,1.55);
+ ctx.fillStyle="#51351f";ctx.fillRect(10,-55,14,55);
+ ctx.fillStyle="#805332";ctx.fillRect(13,-53,8,51);
+ ctx.fillStyle="#a97745";ctx.fillRect(15,-48,3,40);
  ctx.strokeStyle="#3d2a1d";ctx.lineWidth=2;
- ctx.beginPath();ctx.moveTo(x+12,y-39);ctx.lineTo(x+11,y-20);ctx.moveTo(x+22,y-33);ctx.lineTo(x+21,y-12);ctx.stroke();
- ctx.fillStyle="#51351f";
- ctx.beginPath();ctx.moveTo(x+12,y-5);ctx.lineTo(x+3,y);ctx.lineTo(x+12,y-2);ctx.moveTo(x+22,y-5);ctx.lineTo(x+31,y);ctx.lineTo(x+22,y-2);ctx.fill();
- ctx.fillStyle="#173f2a";ctx.beginPath();ctx.arc(x+17,y-75,31,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#24613a";ctx.beginPath();ctx.arc(x+1,y-62,21,0,Math.PI*2);ctx.arc(x+34,y-61,21,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#347b45";ctx.beginPath();ctx.arc(x+17,y-88,20,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#559653";ctx.beginPath();ctx.arc(x+10,y-88,8,0,Math.PI*2);ctx.arc(x+27,y-70,7,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.moveTo(12,-39);ctx.lineTo(11,-20);ctx.moveTo(22,-33);ctx.lineTo(21,-12);ctx.stroke();
+ ctx.fillStyle="#51351f";ctx.beginPath();ctx.moveTo(12,-5);ctx.lineTo(3,0);ctx.lineTo(12,-2);ctx.moveTo(22,-5);ctx.lineTo(31,0);ctx.lineTo(22,-2);ctx.fill();
+ ctx.fillStyle="#173f2a";ctx.beginPath();ctx.arc(17,-75,31,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#24613a";ctx.beginPath();ctx.arc(1,-62,21,0,Math.PI*2);ctx.arc(34,-61,21,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#347b45";ctx.beginPath();ctx.arc(17,-88,20,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#559653";ctx.beginPath();ctx.arc(10,-88,8,0,Math.PI*2);ctx.arc(27,-70,7,0,Math.PI*2);ctx.fill();
+ ctx.restore();
 }
 
 function drawObject(o){
@@ -1050,19 +1225,39 @@ function draw(){
  // Background structures (walls are behind foreground objects).
  for(let s of structures.filter(s=>(s.layer||"foreground")==="background")){
   let x=s.x-camera.x,y=(s.cellY??s.y)-camera.y+TILE;
+  if(s.type==="supportWall"){
+   ctx.fillStyle="#d8bd8a";ctx.fillRect(x,y-32,32,32);
+   ctx.strokeStyle="#98774d";ctx.strokeRect(x,y-32,32,32);
+   for(let plank=0;plank<4;plank++){
+    const px=x+plank*8;ctx.fillStyle=plank%2?"#e5cea0":"#cfb17c";ctx.fillRect(px+1,y-31,6,30);
+    ctx.strokeStyle="#a38458";ctx.beginPath();ctx.moveTo(px+8,y-31);ctx.lineTo(px+8,y-2);ctx.stroke();
+    ctx.fillStyle="#b18d5e";ctx.fillRect(px+3,y-23+(plank%2)*7,2,1);
+   }
+  }
   if(s.type==="wall"){
-   ctx.fillStyle="#99653c";ctx.fillRect(x,y-40,32,40);
-   ctx.strokeStyle="#593c27";ctx.strokeRect(x,y-40,32,40);
-   ctx.fillStyle="#c08b53";ctx.fillRect(x+4,y-34,24,5);
+   ctx.fillStyle="#79502f";ctx.fillRect(x,y-40,32,40);
+   ctx.strokeStyle="#4d3423";ctx.strokeRect(x,y-40,32,40);
+   ctx.fillStyle="#9b7047";ctx.fillRect(x+2,y-37,28,8);ctx.fillRect(x+2,y-25,28,8);
+   ctx.fillStyle="#5e3d27";ctx.fillRect(x+5,y-32,5,1);ctx.fillRect(x+21,y-20,6,1);
+   ctx.fillStyle="#b18454";ctx.fillRect(x+3,y-38,24,1);
   }
   if(s.type==="door"){
    ctx.fillStyle="#956039";ctx.fillRect(x,y-40,32,40);
-   ctx.fillStyle="#593c27";ctx.fillRect(x+8,y-37,17,37);
-   ctx.fillStyle="#d9b16d";ctx.fillRect(x+21,y-20,3,3);
+   if(s.open){ctx.fillStyle="#593c27";ctx.fillRect(x+22,y-37,6,37);ctx.strokeStyle="#d9b16d";ctx.strokeRect(x+21,y-37,7,37);}
+   else{ctx.fillStyle="#593c27";ctx.fillRect(x+8,y-37,17,37);ctx.fillStyle="#d9b16d";ctx.fillRect(x+21,y-20,3,3);}
   }
   if(s.type==="floor"){
-   ctx.fillStyle="#a97949";ctx.fillRect(x,y-8,32,8);
-   ctx.strokeStyle="#593c27";ctx.strokeRect(x,y-8,32,8);
+   ctx.fillStyle="#79583a";ctx.fillRect(x,y-32,32,8);
+   ctx.fillStyle="#9a714a";ctx.fillRect(x+2,y-30,28,2);
+   ctx.strokeStyle="#4f3828";ctx.strokeRect(x,y-32,32,8);
+   ctx.fillStyle="#5c402b";ctx.fillRect(x+8,y-28,3,1);ctx.fillRect(x+23,y-26,4,1);
+  }
+  if(s.type==="plankFloor"){
+   ctx.fillStyle="#d5b783";ctx.fillRect(x,y-32,32,8);
+   ctx.fillStyle="#ead4a8";ctx.fillRect(x+1,y-31,30,2);
+   ctx.strokeStyle="#98764b";ctx.strokeRect(x,y-32,32,8);
+   ctx.beginPath();ctx.moveTo(x+16,y-31);ctx.lineTo(x+16,y-24);ctx.stroke();
+   ctx.fillStyle="#b18b59";ctx.fillRect(x+5,y-28,4,1);ctx.fillRect(x+22,y-25,4,1);
   }
   if(s.type==="roof"){
    ctx.fillStyle="#68462d";ctx.fillRect(x-5,y-12,42,10);
@@ -1084,6 +1279,15 @@ function draw(){
   if(s.type==="bench"){
    ctx.fillStyle="#80512f";ctx.fillRect(x,y-24,32,8);ctx.fillRect(x+3,y-16,5,16);ctx.fillRect(x+24,y-16,5,16);
    ctx.fillStyle="#d4a36b";ctx.fillRect(x+5,y-30,22,6);ctx.fillStyle="#ddd";ctx.fillRect(x+18,y-34,8,4);
+  }
+  if(s.type==="table"){
+   ctx.fillStyle="#99633a";ctx.fillRect(x+2,y-24,28,6);ctx.fillRect(x+5,y-18,4,18);ctx.fillRect(x+23,y-18,4,18);
+  }
+  if(s.type==="plant"){
+   ctx.fillStyle="#9a6032";ctx.fillRect(x+7,y-12,18,12);ctx.fillStyle="#4f9b54";ctx.beginPath();ctx.arc(x+16,y-22,9,0,Math.PI*2);ctx.fill();ctx.fillStyle="#8dcf73";ctx.beginPath();ctx.arc(x+10,y-27,5,0,Math.PI*2);ctx.arc(x+22,y-29,5,0,Math.PI*2);ctx.fill();
+  }
+  if(s.type==="largeChest"||s.type==="reinforcedChest"){
+   ctx.fillStyle=s.type==="largeChest"?"#9a6032":"#58636a";ctx.fillRect(x,y-25,31,25);ctx.strokeStyle="#d5a24d";ctx.strokeRect(x,y-25,31,25);ctx.fillStyle="#e0c47b";ctx.fillRect(x+14,y-15,4,8);
   }
   if(s.type==="chair"){
    ctx.fillStyle="#99633a";ctx.fillRect(x+5,y-24,22,5);ctx.fillRect(x+5,y-40,5,18);ctx.fillRect(x+5,y-22,4,22);ctx.fillRect(x+23,y-22,4,22);
@@ -1102,19 +1306,39 @@ function draw(){
  // Foreground structures.
  for(let s of structures.filter(s=>(s.layer||"foreground")==="foreground")){
   let x=s.x-camera.x,y=(s.cellY??s.y)-camera.y+TILE;
+  if(s.type==="supportWall"){
+   ctx.fillStyle="#d8bd8a";ctx.fillRect(x,y-32,32,32);
+   ctx.strokeStyle="#98774d";ctx.strokeRect(x,y-32,32,32);
+   for(let plank=0;plank<4;plank++){
+    const px=x+plank*8;ctx.fillStyle=plank%2?"#e5cea0":"#cfb17c";ctx.fillRect(px+1,y-31,6,30);
+    ctx.strokeStyle="#a38458";ctx.beginPath();ctx.moveTo(px+8,y-31);ctx.lineTo(px+8,y-2);ctx.stroke();
+    ctx.fillStyle="#b18d5e";ctx.fillRect(px+3,y-23+(plank%2)*7,2,1);
+   }
+  }
   if(s.type==="wall"){
-   ctx.fillStyle="#99653c";ctx.fillRect(x,y-40,32,40);
-   ctx.strokeStyle="#593c27";ctx.strokeRect(x,y-40,32,40);
-   ctx.fillStyle="#c08b53";ctx.fillRect(x+4,y-34,24,5);
+   ctx.fillStyle="#79502f";ctx.fillRect(x,y-40,32,40);
+   ctx.strokeStyle="#4d3423";ctx.strokeRect(x,y-40,32,40);
+   ctx.fillStyle="#9b7047";ctx.fillRect(x+2,y-37,28,8);ctx.fillRect(x+2,y-25,28,8);
+   ctx.fillStyle="#5e3d27";ctx.fillRect(x+5,y-32,5,1);ctx.fillRect(x+21,y-20,6,1);
+   ctx.fillStyle="#b18454";ctx.fillRect(x+3,y-38,24,1);
   }
   if(s.type==="door"){
    ctx.fillStyle="#956039";ctx.fillRect(x,y-40,32,40);
-   ctx.fillStyle="#593c27";ctx.fillRect(x+8,y-37,17,37);
-   ctx.fillStyle="#d9b16d";ctx.fillRect(x+21,y-20,3,3);
+   if(s.open){ctx.fillStyle="#593c27";ctx.fillRect(x+22,y-37,6,37);ctx.strokeStyle="#d9b16d";ctx.strokeRect(x+21,y-37,7,37);}
+   else{ctx.fillStyle="#593c27";ctx.fillRect(x+8,y-37,17,37);ctx.fillStyle="#d9b16d";ctx.fillRect(x+21,y-20,3,3);}
   }
   if(s.type==="floor"){
-   ctx.fillStyle="#a97949";ctx.fillRect(x,y-8,32,8);
-   ctx.strokeStyle="#593c27";ctx.strokeRect(x,y-8,32,8);
+   ctx.fillStyle="#79583a";ctx.fillRect(x,y-32,32,8);
+   ctx.fillStyle="#9a714a";ctx.fillRect(x+2,y-30,28,2);
+   ctx.strokeStyle="#4f3828";ctx.strokeRect(x,y-32,32,8);
+   ctx.fillStyle="#5c402b";ctx.fillRect(x+8,y-28,3,1);ctx.fillRect(x+23,y-26,4,1);
+  }
+  if(s.type==="plankFloor"){
+   ctx.fillStyle="#d5b783";ctx.fillRect(x,y-32,32,8);
+   ctx.fillStyle="#ead4a8";ctx.fillRect(x+1,y-31,30,2);
+   ctx.strokeStyle="#98764b";ctx.strokeRect(x,y-32,32,8);
+   ctx.beginPath();ctx.moveTo(x+16,y-31);ctx.lineTo(x+16,y-24);ctx.stroke();
+   ctx.fillStyle="#b18b59";ctx.fillRect(x+5,y-28,4,1);ctx.fillRect(x+22,y-25,4,1);
   }
   if(s.type==="roof"){
    ctx.fillStyle="#68462d";ctx.fillRect(x-5,y-12,42,10);
@@ -1136,6 +1360,15 @@ function draw(){
   if(s.type==="bench"){
    ctx.fillStyle="#80512f";ctx.fillRect(x,y-24,32,8);ctx.fillRect(x+3,y-16,5,16);ctx.fillRect(x+24,y-16,5,16);
    ctx.fillStyle="#d4a36b";ctx.fillRect(x+5,y-30,22,6);ctx.fillStyle="#ddd";ctx.fillRect(x+18,y-34,8,4);
+  }
+  if(s.type==="table"){
+   ctx.fillStyle="#99633a";ctx.fillRect(x+2,y-24,28,6);ctx.fillRect(x+5,y-18,4,18);ctx.fillRect(x+23,y-18,4,18);
+  }
+  if(s.type==="plant"){
+   ctx.fillStyle="#9a6032";ctx.fillRect(x+7,y-12,18,12);ctx.fillStyle="#4f9b54";ctx.beginPath();ctx.arc(x+16,y-22,9,0,Math.PI*2);ctx.fill();ctx.fillStyle="#8dcf73";ctx.beginPath();ctx.arc(x+10,y-27,5,0,Math.PI*2);ctx.arc(x+22,y-29,5,0,Math.PI*2);ctx.fill();
+  }
+  if(s.type==="largeChest"||s.type==="reinforcedChest"){
+   ctx.fillStyle=s.type==="largeChest"?"#9a6032":"#58636a";ctx.fillRect(x,y-25,31,25);ctx.strokeStyle="#d5a24d";ctx.strokeRect(x,y-25,31,25);ctx.fillStyle="#e0c47b";ctx.fillRect(x+14,y-15,4,8);
   }
   if(s.type==="chair"){
    ctx.fillStyle="#99633a";ctx.fillRect(x+5,y-24,22,5);ctx.fillRect(x+5,y-40,5,18);ctx.fillRect(x+5,y-22,4,22);ctx.fillRect(x+23,y-22,4,22);
@@ -1212,7 +1445,7 @@ function draw(){
   if(target&&target.kind==="object"){
    const o=target.ref;let bx=o.x-camera.x,by=o.y-camera.y-36;
    ctx.strokeStyle=toolIsCorrect(o.type)?"#ffe36b":"#e45b5b";ctx.lineWidth=2;
-   if(o.type==="tree")ctx.strokeRect(bx-20,o.y-camera.y-110,75,110);else ctx.strokeRect(bx-4,by,44,44);
+   if(o.type==="tree")ctx.strokeRect(bx-32,o.y-camera.y-142,118,144);else ctx.strokeRect(bx-4,by,44,44);
   }else{
    ctx.strokeStyle=target?"#ffe36b":"rgba(255,255,255,.7)";ctx.lineWidth=2;
    ctx.strokeRect(sx,sy,TILE,TILE);
@@ -1225,11 +1458,19 @@ function draw(){
    for(const c of mouseAction.dragCells){const px=c.x-camera.x,py=c.y-camera.y;const valid=placementValid({x:c.x+16,y:c.y+16});ctx.fillStyle=valid?"rgba(80,220,120,.28)":"rgba(230,70,70,.28)";ctx.fillRect(px,py,TILE,TILE);ctx.strokeStyle=valid?"#62e28a":"#f06b6b";ctx.strokeRect(px,py,TILE,TILE);}
   }
  }
+ // Housing inspection overlay: amber for detected rooms, green when player is inside.
+ if(gameStarted&&housingOverlay){
+  for(const h of potentialHouses){ctx.save();ctx.strokeStyle='#e7bd57';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.strokeRect(h.left*TILE-camera.x,h.top*TILE-camera.y,(h.right-h.left+1)*TILE,(h.bottom-h.top+1)*TILE);ctx.restore();}
+  for(const h of detectedHouses){ctx.save();ctx.strokeStyle=h.contains?'#66e08a':'#e7bd57';ctx.lineWidth=3;ctx.setLineDash([7,4]);ctx.strokeRect(h.left*TILE-camera.x,h.top*TILE-camera.y,(h.right-h.left+1)*TILE,(h.bottom-h.top+1)*TILE);ctx.restore();}
+ }
  // Build mode indicator
  if(building){
-  ctx.fillStyle="#fff";
-  ctx.font="14px Arial";
-  ctx.fillText("BUILD MODE: 1 Wall | 2 Floor | 3 Door | 4 Roof | B Exit",20,H-35);
+  const home=currentHouse(),width=Math.min(560,W-24),bx=W-width-12,by=H-194;
+  const active=home?[...new Set(home.furniture.map(s=>({fire:"Warmth",bed:"Rest",chair:"Chair recovery",table:"Home meals",plant:"Decoration",chest:"Storage",largeChest:"Large storage",reinforcedChest:"Secure storage",bench:"Crafting"}[s.type])).filter(Boolean))].join(", ")||"No furniture bonuses":"None";
+  ctx.save();ctx.fillStyle="rgba(12,22,17,.9)";ctx.fillRect(bx,by,width,78);
+  ctx.fillStyle="#fff";ctx.font="bold 14px Arial";ctx.fillText("BUILD MODE  ·  B: exit  ·  V: house outlines  ·  H: housing",bx+12,by+22);
+  ctx.font="12px Arial";ctx.fillStyle="#cfe4d4";ctx.fillText(`Current home: ${home?home.score+"/100 — "+home.level:"No recognised home"} · Active bonuses: ${active}`,bx+12,by+44);
+  ctx.fillText("Left click / drag to place · E interact · Bench crafts proper building pieces",bx+12,by+64);ctx.restore();
  }
 }
 
@@ -1248,7 +1489,7 @@ function placeSelectedAt(point){
  structures.push({x:cell.x,y:surfaceAt(cell.x),cellY:cell.y,type:worldType,layer,hp:1,sourceItem:id});
  setItemCount(id,itemCount(id)-1);
  if(itemCount(id)<=0)hotbarSlots[activeHotbar]=null;
- updateUI();return true;
+ updateUI();detectHouses();saveWorld();return true;
 }
 function placementValid(point){
  const id=selectedItem();
@@ -1267,7 +1508,7 @@ canvas.addEventListener("wheel",e=>{
  e.preventDefault();
  const direction=e.deltaY>0?1:-1;
  activeHotbar=(activeHotbar+direction+hotbarSlots.length)%hotbarSlots.length;
- updateUI();
+ updateUI();announceSelectedItem();
 },{passive:false});
 
 canvas.addEventListener("mousemove",e=>{
@@ -1301,7 +1542,7 @@ window.addEventListener("mouseup",e=>{
 });
 window.addEventListener("blur",()=>{mouseAction.button=-1;mouseAction.elapsed=0;mouseAction.dragCells=[];miningTarget=null;miningProgress=0;});
 
-// Inventory drag-and-drop: move or swap items between any hotbar and bag slots.
+// Drag items between backpack slots and the separate on-screen hotbar.
 let draggedInventorySlot=null;
 document.addEventListener("dragstart",e=>{
  const slot=e.target.closest?.(".slot[data-slot-area][data-slot-index]");
@@ -1344,8 +1585,12 @@ function handleGameKeydown(e){
  if(e.key==="f"||e.key==="F")eat();
  if(e.key==="q"||e.key==="Q")attack();
  if(e.key==="i"||e.key==="I")toggleInventory();
+ if(e.key==="h"||e.key==="H")toggleHousing();
+ if(e.key==="b"||e.key==="B"){building=!building;show(building?"Build mode on. Place building pieces with left click or drag.":"Build mode off.");}
+ if(e.key==="v"||e.key==="V"){housingOverlay=!housingOverlay;show(`House boundary overlay ${housingOverlay?"on":"off"}.`);}
+ if(e.key==="e"||e.key==="E")interactFurniture();
  if(e.key==="Escape")toggleInventory(false);
- if(/^[1-8]$/.test(e.key)){activeHotbar=Number(e.key)-1;updateUI();}
+ if(/^[1-8]$/.test(e.key)){activeHotbar=Number(e.key)-1;updateUI();announceSelectedItem();}
  if(e.key===" "||e.key==="ArrowUp")e.preventDefault();
 }
 window.addEventListener("keydown",handleGameKeydown);
@@ -1357,6 +1602,9 @@ window.addEventListener("keyup",e=>{
 });
 
 toggleInventory(false);
+toggleHousing(false);
+document.getElementById("chestPanel").classList.add("hidden");
+window.addEventListener("beforeunload",saveWorld);
 updateUI();
 requestAnimationFrame(loop);
 </script>
