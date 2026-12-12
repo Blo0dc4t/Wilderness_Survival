@@ -2747,8 +2747,8 @@
         const point={x:mouseAction.screenX+camera.x,y:mouseAction.screenY+camera.y};mouseWorld=point;
         const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=Math.atan2(point.y-cy,point.x-cx);
         const targetInArc=enemies.some(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,a=Math.atan2(dy,dx),d=Math.atan2(Math.sin(a-aim),Math.cos(a-aim));return Math.hypot(dx,dy)<=96&&Math.abs(d)<=Math.PI*.58;});
-        if(targetInArc){mouseAction.mode="attack";if(attackCooldown<=0)attack(point);}else if(mouseAction.mode==="attack")mouseAction.mode="mine";
-        const active=selectedItem(),placeable=isPlaceableItem(active);
+        const active=selectedItem(),placeable=isPlaceableItem(active),weaponSelected=["woodSword","stoneSword"].includes(active);
+        if(weaponSelected||targetInArc){mouseAction.mode="attack";if(attackCooldown<=0)attack(point);}else if(mouseAction.mode==="attack")mouseAction.mode=placeable?"place":"mine";
         if(mouseAction.mode==="attack"){miningTarget=null;miningProgress=0;}
         else if(placeable){miningTarget=null;miningProgress=0;mouseAction.elapsed=0;}
         else {
@@ -4126,12 +4126,14 @@
       mouseWorld = { x: mouseAction.screenX + camera.x, y: mouseAction.screenY + camera.y };
       mouseLastMoved = performance.now();
       if (e.button === 2) {
+        if(eatSelectedItem()){mouseAction.button=-1;return;}
         const c = worldCell(mouseWorld);
         mouseAction.dragCells.push(c);
         mouseAction.lastCell = cellKey(c);
       } else {
         miningTarget=getDigTarget(mouseWorld);miningProgress=0;
-        mouseAction.mode=isPlaceableItem(selectedItem())?"place":"mine";mouseAction.nextToolSwing=0;
+        mouseAction.mode=isPlaceableItem(selectedItem())?"place":(["woodSword","stoneSword"].includes(selectedItem())?"attack":"mine");mouseAction.nextToolSwing=0;
+        if(mouseAction.mode==="attack")attack(mouseWorld);
       }
     });
 
