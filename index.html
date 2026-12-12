@@ -1507,13 +1507,13 @@
       pickaxe: `<path d="M30 60 34 14" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M5 20Q31 1 60 16L52 30Q32 20 12 35Z" fill="#87949b" stroke="#3f4b52" stroke-width="3"/><path d="m5 20 15-12-5 27Z M60 16 45 7l7 28Z" fill="#dce3e5"/>`,
       stoneBench: `<path d="M7 24H57V34H7Z" fill="#727b80" stroke="#303a40" stroke-width="3"/><path d="M12 34H20V59H12ZM45 34H53V59H45Z" fill="#59636a" stroke="#303a40" stroke-width="2"/><path d="M14 18H50V24H14Z" fill="#aab1b4" stroke="#59636a" stroke-width="2"/><path d="M24 11 33 5 42 12 35 19Z" fill="#858f95" stroke="#3f4b52" stroke-width="2"/>`,
       stoneBrickWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M7 23H57M7 40H57M24 8V23M43 24V40M18 41V56" stroke="#a5adb1" stroke-width="3"/>`,
-      stoneBrickFloor: `<rect x="5" y="7" width="54" height="16" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M8 13H56M8 19H56M24 8V13M43 14V19" stroke="#a5adb1" stroke-width="2"/>`,
+      stoneBrickFloor: `<rect x="0" y="0" width="64" height="64" fill="#737d83" stroke="#3e484e" stroke-width="4"/><path d="M2 21H62M2 43H62M24 1V21M43 22V43M18 44V63" stroke="#a5adb1" stroke-width="3"/>`,
       stoneBrickRoof: `<path d="M3 35 32 7 61 35H52L32 17 12 35Z" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M9 39H55" stroke="#a5adb1" stroke-width="5"/>`,
       bench: `<path d="M7 24H57V34H7Z" fill="#a66d3c" stroke="#56351f" stroke-width="3"/><path d="M12 34H20V59H12ZM45 34H53V59H45Z" fill="#80502d" stroke="#56351f" stroke-width="2"/><path d="M14 18H50V24H14Z" fill="#d0a06a" stroke="#704322" stroke-width="2"/><path d="M40 13 53 8 57 13 44 19Z" fill="#b9c1c4" stroke="#465158" stroke-width="2"/>`,
       fire: `<path d="M8 49H56L51 58H13Z" fill="#555d60"/><path d="M15 51 25 43 45 52" fill="none" stroke="#80502d" stroke-width="7"/><path d="M31 50C10 33 29 22 30 7C47 24 52 35 31 50Z" fill="#f18a27"/><path d="M32 48C22 36 34 30 36 20C46 34 42 42 32 48Z" fill="#ffe47b"/>`,
       wall: `<rect x="5" y="7" width="54" height="50" rx="2" fill="#79502f" stroke="#4d3423" stroke-width="3"/><path d="M8 21H56M8 38H56M22 8V21M43 22V38M18 39V56" stroke="#b18454" stroke-width="4"/><path d="M12 14h7m26 16h7M10 47h6" stroke="#56351f" stroke-width="2"/>`,
       supportWall: `<rect x="5" y="7" width="54" height="50" fill="#d8bd8a" stroke="#98774d" stroke-width="3"/><path d="M18 9V55M32 9V55M46 9V55" stroke="#a38458" stroke-width="3"/><path d="M8 22H15M22 39H29M36 18H43M50 44H56" stroke="#b18d5e" stroke-width="3"/>`,
-      floor: `<rect x="5" y="7" width="54" height="16" fill="#79583a" stroke="#4f3828" stroke-width="3"/><path d="M9 13H55M9 19H55" stroke="#9a714a" stroke-width="3"/><path d="M20 9v4m23 4v4" stroke="#5c402b" stroke-width="2"/>`,
+      floor: `<rect x="0" y="0" width="64" height="64" fill="#79583a" stroke="#4f3828" stroke-width="4"/><path d="M4 16H60M4 32H60M4 48H60" stroke="#9a714a" stroke-width="4"/><path d="M20 4V16M43 32V48" stroke="#5c402b" stroke-width="3"/>`,
       plankFloor: `<rect x="5" y="7" width="54" height="16" fill="#d5b783" stroke="#98764b" stroke-width="3"/><path d="M8 13H56M8 19H56M24 8V13M43 14V19" stroke="#b18b59" stroke-width="2"/>`,
       door: `<rect x="13" y="5" width="38" height="56" fill="#956039" stroke="#593c27" stroke-width="4"/><rect x="20" y="11" width="24" height="50" fill="#754a2d" stroke="#d9b16d" stroke-width="2"/><circle cx="39" cy="37" r="2.5" fill="#f0d58b"/>`,
       roof: `<path d="M3 35 32 7 61 35H52L32 17 12 35Z" fill="#68462d" stroke="#3f2b1e" stroke-width="3"/><path d="M9 39H55" stroke="#a8784a" stroke-width="5"/>`,
@@ -1555,7 +1555,7 @@
       if (!img.complete || !img.naturalWidth) return true;
       let dx = x, dy = y - 40, dw = 36, dh = 40;
       if (["floor","plankFloor","stoneBrickFloor"].includes(s.type)) { dy=y-10.67; dh=10.67; dw=32; dx=x;
-      } else if (s.type==="trapdoor") { dy=y-12; dh=12; dw=32; dx=x;
+      } else if (s.type==="trapdoor") { dy=y-32; dh=10.67; dw=32; dx=x;
       } else if (s.type==="ladder") { dy=y-32; dh=32; dw=32; dx=x;
       } else if (s.type === "plank") {
         dy = y - 32;
