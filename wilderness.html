@@ -645,7 +645,7 @@ function checkStructuralIntegrity(){
   if(unsupported||overloaded){
    const keep=new Set(anchors);const falling=component.filter(st=>!keep.has(st));
    if(!falling.length)continue;
-   for(const st of falling){const idx=structures.indexOf(st);if(idx>=0)structures.splice(idx,1);spawnDrop(st.type==="stone"?"stone":"wood",st.x+16,st.cellY+12,1);}
+   for(const st of falling){const idx=structures.indexOf(st);if(idx>=0)structures.splice(idx,1);spawnDrop(st.type==="stone"?"stone":st.type==="plankBlock"?"plank":"wood",st.x+16,st.cellY+12,1);}
    collapsed+=falling.length;
   }
  }
@@ -1029,7 +1029,7 @@ function update(dt){
   }
   d.vx*=Math.pow(grounded?.55:.16,dt);
   const finalDist=Math.hypot(cx-d.x,cy-d.y);
-  if(finalDist<20){inv[d.item]=(inv[d.item]||0)+1;groundDrops.splice(i,1);updateUI();}
+  if(finalDist<20){setItemCount(d.item,itemCount(d.item)+1);groundDrops.splice(i,1);updateUI();}
  }
  if(mouseAction.button===0){
   const point={x:mouseAction.screenX+camera.x,y:mouseAction.screenY+camera.y};
