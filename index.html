@@ -1148,14 +1148,17 @@
       for (let col = left; col <= right; col++) {
         for (let row = top; row <= bottom; row++) {
           if (solidWorldCell(col, row)) return true;
+          if ([x+1,x+w/2,x+w-1].some(sx=>[y+1,y+h/2,y+h-1].some(sy=>triangleSolidAt(sx,sy)))) return true;
         }
       }
       return false;
     }
     function triangleSurfaceAt(st, worldX) {
-      const lx = Math.max(0, Math.min(TILE, worldX - st.x));
-      const rotation = ((st.rotation || 0) % 4 + 4) % 4;
-      return st.cellY + (rotation === 0 || rotation === 2 ? TILE - lx : lx);
+      const rotation=((st.rotation||0)%4+4)%4;if(rotation===1||rotation===3)return null;
+      const lx=Math.max(0,Math.min(TILE,worldX-st.x));return st.cellY+(rotation===0?TILE-lx:lx);
+    }
+    function triangleSolidAt(worldX,worldY) {
+      for(const st of structures){if(st.type!=="triangle"&&st.type!=="stoneBrickTriangle")continue;const lx=worldX-st.x,ly=worldY-st.cellY;if(lx<0||lx>TILE||ly<0||ly>TILE)continue;const r=((st.rotation||0)%4+4)%4;const u=r===0?lx:r===1?TILE-ly:r===2?TILE-lx:ly;const v=r===0?ly:r===1?lx:r===2?TILE-ly:TILE-lx;if(v>=TILE-u)return true;}return false;
     }
     function actorSupportTop(actor) {
       const foot = actor.y + actor.h;
@@ -1167,7 +1170,7 @@
         for (const st of structures) {
           if (!["triangle","stoneBrickTriangle"].includes(st.type) || Math.floor(st.x / TILE) !== col) continue;
           const surface = triangleSurfaceAt(st, sampleX);
-          if (surface >= foot - 3 && surface <= foot + 3 && (top === null || surface < top)) top = surface;
+          if (surface !== null && surface >= foot - 3 && surface <= foot + 3 && (top === null || surface < top)) top = surface;
         }
         // Check the tile containing the feet as well as the tile immediately below.
         for (const row of [Math.floor((foot - 1) / TILE), Math.floor((foot + 1) / TILE)]) {
@@ -1607,7 +1610,7 @@
         dh = 46;
         dw = 42;
         dx = x - 5;
-      } else if (s.type === "triangle") {
+      } else if (s.type === "triangle" || s.type === "stoneBrickTriangle") {
         ctx.save();
         ctx.translate(x + 16, y - 16);
         ctx.rotate((s.rotation || 0) * Math.PI / 2);
@@ -2833,7 +2836,7 @@
           const topRow = Math.floor((player.y + 2) / TILE);
           const bottomRow = Math.floor((player.y + player.h - 2) / TILE);
           for (let row = topRow; row <= bottomRow; row++) {
-            if (solidWorldCell(col, row)) {
+            if (solidWorldCell(col, row) || triangleSolidAt(wantedX+player.w-1,(row*TILE+player.y+player.h)/2)) {
               wallX = col * TILE - player.w;
               break;
             }
@@ -2851,7 +2854,7 @@
           const topRow = Math.floor((player.y + 2) / TILE);
           const bottomRow = Math.floor((player.y + player.h - 2) / TILE);
           for (let row = topRow; row <= bottomRow; row++) {
-            if (solidWorldCell(col, row)) {
+            if (solidWorldCell(col, row) || triangleSolidAt(wantedX+1,(row*TILE+player.y+player.h)/2)) {
               wallX = (col + 1) * TILE;
               break;
             }
@@ -2889,7 +2892,7 @@
           if (left > right) continue;
           for (const sampleX of [left, (left + right) / 2, right]) {
             const surface = triangleSurfaceAt(st, sampleX);
-            if (surface >= previousBottom - 2 && surface <= nextBottom + 2 && (landingTop === null || surface < landingTop)) landingTop = surface;
+            if (surface !== null && surface >= previousBottom - 2 && surface <= nextBottom + 2 && (landingTop === null || surface < landingTop)) landingTop = surface;
           }
         }
         if (landingTop !== null) {
@@ -2904,7 +2907,7 @@
         let ceilingBottom = null;
         for (let col = Math.floor((player.x + 2) / TILE); col <= Math.floor((player.x + player.w - 2) / TILE); col++) {
           for (let row = firstRow; row <= lastRow; row++) {
-            if (solidWorldCell(col, row)) {
+            if (solidWorldCell(col, row) || triangleSolidAt(col*TILE+TILE/2,nextTop)) {
               const bottom = (row + 1) * TILE;
               if (ceilingBottom === null || bottom > ceilingBottom) ceilingBottom = bottom;
               break;
