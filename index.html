@@ -4171,7 +4171,7 @@
       if(!e.shiftKey)return;const slot=e.target.closest?.(".slot[data-slot-area][data-slot-index]");if(!slot)return;
       const area=slot.dataset.slotArea,index=Number(slot.dataset.slotIndex),from=area==="bag"?bagSlots:hotbarSlots,to=area==="bag"?hotbarSlots:bagSlots;
       if(!Number.isInteger(index)||index<0||index>=from.length||!from[index])return;
-      const target=to.findIndex(v=>!v);to[target>=0?target:0]=from[index];from[index]=null;selectedBagIndex=-1;updateUI();e.preventDefault();e.stopPropagation();
+      const target=to.findIndex(v=>!v),ti=target>=0?target:Math.min(index,to.length-1),swap=to[ti];to[ti]=from[index];from[index]=swap||null;selectedBagIndex=-1;updateUI();e.preventDefault();e.stopPropagation();
     },true);
 
     document.addEventListener("dragstart", e => {
