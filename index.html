@@ -877,7 +877,7 @@
     Left click / hold : Mine resources and blocks<br>
     Right click / drag : Place selected building items<br>
     F : Eat berries / cooked food<br>
-    Q : Attack<br>
+    Q : Attack with equipped weapon<br>
     I : Inventory · H : Housing inspection · E : Interact<br>
     B : Toggle building mode · V : Toggle house outlines<br>
     Mouse wheel / 1-8 : Select hotbar item (shows item name)<br>
@@ -1001,7 +1001,7 @@
       ore: 0, food: 0, meal: 0
     };
 
-    let tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false };
+    let tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false, woodSword: false, stoneSword: false };
     let keys = {};
     let jumpQueued = false, jumpBuffer = 0, coyoteTime = 0;
     let gameStarted = false, building = false;
@@ -1039,6 +1039,8 @@
       { name: "Wooden pickaxe", cost: { wood: 3, sticks: 3 }, tool: "woodPickaxe" },
       { name: "Stone axe", cost: { wood: 3, stone: 2 }, tool: "axe" },
       { name: "Stone pickaxe", cost: { wood: 3, stone: 3 }, tool: "pickaxe" },
+      { name: "Wooden sword", cost: { plank: 3 }, tool: "woodSword", bench: true },
+      { name: "Stone sword", cost: { stone: 5, plank: 1 }, tool: "stoneSword", station: "stoneBench" },
       { name: "Campfire", cost: { wood: 3, stone: 2, sticks: 1 }, structure: "fire" },
       { name: "Torch", cost: { wood: 1, sticks: 2 }, structure: "torch" },
       { name: "Rough wood wall", cost: { wood: 1 }, structure: "wall", layer: "background" },
@@ -1083,7 +1085,7 @@
       stoneBrickFloor: "Stone brick floor",
       chair: "Wooden chair", table: "Wooden table", plant: "Wooden plant pot",
       smallPack: "Small rucksack", mediumPack: "Medium rucksack",
-      largePack: "Large rucksack", triangle: "Wooden triangular block"
+      largePack: "Large rucksack", triangle: "Wooden triangular block", woodSword: "Wooden sword", stoneSword: "Stone sword"
     };
     const itemIcons = {
       wood: "🪵", stone: "🪨", sticks: "🥢", dirt: "🟫", fiber: "🌿",
@@ -1095,7 +1097,7 @@
       bench: "🪚", stoneBench: "🪨", stoneBrickWall: "🧱", stoneBrickFloor: "🧱",
       chair: "🪑", table: "🪑", plant: "🪴",
       plank: "🪵", woodBlock: "🪵", smallPack: "🎒", mediumPack: "🎒",
-      largePack: "🎒", triangle: "◢"
+      largePack: "🎒", triangle: "◢", woodSword: "🗡️", stoneSword: "⚔️"
     };
 
     function surfaceAt(x) {
@@ -1115,7 +1117,7 @@
       const x = col * TILE, y = row * TILE;
       return structures.some(st => {
         if (st.type === "door") return !st.open && st.x === x && (st.cellY === y || st.cellY === y + TILE);
-        return st.x === x && st.cellY === y && ["dirt", "stone", "woodBlock", "plank", "triangle"].includes(st.type);
+        return st.x === x && st.cellY === y && ["dirt", "stone", "woodBlock", "plank"].includes(st.type);
       });
     }
     function solidWorldCell(col, row) {
@@ -1144,12 +1146,23 @@
       }
       return false;
     }
+    function triangleSurfaceAt(st, worldX) {
+      const lx = Math.max(0, Math.min(TILE, worldX - st.x));
+      const rotation = ((st.rotation || 0) % 4 + 4) % 4;
+      return st.cellY + (rotation === 0 || rotation === 2 ? TILE - lx : lx);
+    }
     function actorSupportTop(actor) {
       const foot = actor.y + actor.h;
       const cols = [Math.floor((actor.x + 2) / TILE), Math.floor((actor.x + actor.w / 2) / TILE), Math.floor((actor.x + actor.w - 2) / TILE)];
       let top = null;
-      for (const col of new Set(cols)) {
+      for (const sampleX of [actor.x + 3, actor.x + actor.w / 2, actor.x + actor.w - 3]) {
+        const col = Math.floor(sampleX / TILE);
         if (col < 0 || col >= WORLD_TILES) continue;
+        for (const st of structures) {
+          if (st.type !== "triangle" || Math.floor(st.x / TILE) !== col) continue;
+          const surface = triangleSurfaceAt(st, sampleX);
+          if (surface >= foot - 3 && surface <= foot + 3 && (top === null || surface < top)) top = surface;
+        }
         // Check the tile containing the feet as well as the tile immediately below.
         for (const row of [Math.floor((foot - 1) / TILE), Math.floor((foot + 1) / TILE)]) {
           if (solidWorldCell(col, row) || floorStructureAtCell(col, row)) {
@@ -1503,7 +1516,7 @@
       plant: `<path d="M17 37H47L43 59H21Z" fill="#9a6032" stroke="#56351f" stroke-width="3"/><path d="M32 38V14M31 27Q9 25 13 8Q29 8 31 27M33 30Q55 27 51 10Q36 10 33 30" fill="#4f9b54" stroke="#28613a" stroke-width="3"/>`,
       plank: `<rect x="0" y="0" width="64" height="64" fill="#bd8b53" stroke="#684326" stroke-width="3"/><path d="M2 2H62V20H2Z" fill="#e2c18b"/><path d="M2 22H62V42H2Z" fill="#d3a66f"/><path d="M2 44H62V62H2Z" fill="#bd8b53"/><path d="M2 21H62M2 43H62" stroke="#76502f" stroke-width="3"/><path d="M7 7H57M7 28H57M7 50H57" stroke="#f0d5a5" stroke-width="2" stroke-linecap="round"/><path d="M13 11h8m18 0h10M20 33h9m12 0h12M9 55h10m21 0h13" stroke="#9a673d" stroke-width="2" stroke-linecap="round"/>`,
       woodBlock: `<rect x="5" y="5" width="54" height="54" fill="#99653c" stroke="#4c321f" stroke-width="3"/><path d="M11 19H53M11 34H53M11 49H53" stroke="#c08b53" stroke-width="3"/>`,
-      triangle: `<path d="M7 57 57 57 57 7Z" fill="#c69a63" stroke="#563b26" stroke-width="4"/><path d="M17 52 52 17M28 57 57 28" stroke="#e0bb86" stroke-width="3"/>`
+      triangle: `<path d="M1 63 63 63 63 1Z" fill="#c69a63" stroke="#563b26" stroke-width="2"/><path d="M8 56 56 8M20 63 63 20M1 44 44 1" stroke="#e0bb86" stroke-width="2"/>`
     };
     const sharedWorldTypes = new Set(Object.keys(sharedItemSvg));
     const sharedWorldImageCache = {};
@@ -1556,12 +1569,12 @@
         ctx.save();
         if (s.open) {
           const openX = s.hingeLeft ? x + 2 : x + 15;
-          ctx.fillStyle = "#5a3b27"; ctx.fillRect(openX, y - 61, 15, 58);
-          ctx.strokeStyle = "#d9b16d"; ctx.lineWidth = 2; ctx.strokeRect(openX, y - 61, 15, 58);
+          ctx.fillStyle = "#5a3b27"; ctx.fillRect(openX, y - 64, 30, 64);
+          ctx.strokeStyle = "#d9b16d"; ctx.lineWidth = 2; ctx.strokeRect(openX, y - 64, 30, 64);
         } else {
-          ctx.fillStyle = "#754a2d"; ctx.fillRect(leafX, y - 61, 14, 58);
-          ctx.fillStyle = "#d9b16d"; ctx.fillRect(s.hingeLeft ? x + 12 : x + 18, y - 58, 2, 52);
-          ctx.fillStyle = "#f0d58b"; ctx.fillRect(s.hingeLeft ? x + 13 : x + 17, y - 33, 2, 3);
+          ctx.fillStyle = "#754a2d"; ctx.fillRect(x + 1, y - 64, 30, 64);
+          ctx.fillStyle = "#d9b16d"; ctx.fillRect(s.hingeLeft ? x + 25 : x + 5, y - 59, 2, 52);
+          ctx.fillStyle = "#f0d58b"; ctx.fillRect(s.hingeLeft ? x + 25 : x + 5, y - 33, 3, 3);
         }
         ctx.restore(); return true;
       } else if (s.type === "bench" || s.type === "stoneBench") {
@@ -1573,7 +1586,7 @@
         ctx.save();
         ctx.translate(x + 16, y - 16);
         ctx.rotate((s.rotation || 0) * Math.PI / 2);
-        ctx.drawImage(img, -16, -16, 32, 32);
+        ctx.drawImage(img, -16, -16, TILE, TILE);
         ctx.restore();
         return true;
       } else if (s.type === "fire") {
@@ -1600,7 +1613,8 @@
       const count = itemCount(id), name = id ? (itemNames[id] || id) : "Empty", icon = id ? itemIconMarkup(id) : "＋";
       const active = area === "hotbar" && index === activeHotbar;
       const iconClass = ["woodAxe", "woodPickaxe", "axe", "pickaxe"].includes(id) ? "tool-vector" : id === "plank" ? "plank-icon" : "";
-      return `<button class="slot${active ? " active" : ""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" aria-label="${name}" title="${name}"><span class="slot-icon ${iconClass}">${icon}</span><span class="slot-name">${name}</span>${id ? `<span class="slot-count">${count}</span>` : ""}</button>`;
+      const rotationStyle = area === "hotbar" && active && id === "triangle" ? ` style="transform:rotate(${selectedBlockRotation * 90}deg)"` : "";
+      return `<button class="slot${active ? " active" : ""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" aria-label="${name}" title="${name}"><span class="slot-icon ${iconClass}"${rotationStyle}>${icon}</span><span class="slot-name">${name}</span>${id ? `<span class="slot-count">${count}</span>` : ""}</button>`;
     }
 
     function syncSlots() {
@@ -2401,7 +2415,9 @@
         Math.sign(e.x - player.x) === player.facing
       );
       if (e) {
-        e.hp -= (tools.axe ? 25 : (tools.woodAxe ? 16 : 10));
+        const weapon = selectedItem();
+        const damage = weapon === "stoneSword" ? 42 : weapon === "woodSword" ? 28 : tools.axe ? 25 : tools.woodAxe ? 16 : 10;
+        e.hp -= damage;
         if (e.hp <= 0) {
           enemies.splice(enemies.indexOf(e), 1);
           if (e.type === "rabbit") inv.food += 1;
@@ -2882,6 +2898,15 @@
               if (landingTop === null || top < landingTop) landingTop = top;
               break;
             }
+          }
+        }
+        for (const st of structures) {
+          if (st.type !== "triangle") continue;
+          const left = Math.max(player.x + 2, st.x), right = Math.min(player.x + player.w - 2, st.x + TILE);
+          if (left > right) continue;
+          for (const sampleX of [left, (left + right) / 2, right]) {
+            const surface = triangleSurfaceAt(st, sampleX);
+            if (surface >= previousBottom - 2 && surface <= nextBottom + 2 && (landingTop === null || surface < landingTop)) landingTop = surface;
           }
         }
         if (landingTop !== null) {
@@ -4256,6 +4281,7 @@
       if (e.key === "r" || e.key === "R") {
         if (selectedItem() === "triangle") {
           selectedBlockRotation = (selectedBlockRotation + 1) % 4;
+          updateUI();
           show(`Triangle orientation: ${selectedBlockRotation * 90}°`);
         }
       }
