@@ -1877,10 +1877,9 @@
         const o = objects[i], x = o.x, y = o.y;
         let hit = false;
         if (o.type === "tree") {
-          // Match the full rendered canopy and trunk. drawTree scales its
-          // artwork by 1.9 * growth around the tree's ground position.
-          const gh=1.9*Math.max(.38,Math.min(1.65,o.growth||1));
-          hit=point.x>=x+8*gh&&point.x<=x+27*gh&&point.y>=y-72*gh&&point.y<=y+2;
+          // Only the opaque trunk is targetable; the canopy is decorative.
+          const scale=1.9*Math.max(.38,Math.min(1.65,o.growth||1));
+          hit=point.x>=x+10*scale&&point.x<=x+24*scale&&point.y>=y-70*scale&&point.y<=y;
         } else if (o.type === "rock" || o.type === "ore") {
           hit = point.x >= x - 4 && point.x <= x + 40 && point.y >= y - 38 && point.y <= y + 5;
         } else {
@@ -3822,11 +3821,24 @@
       ctx.fillRect(px + 3, py + player.h - 7, 7, 7);
       ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
       for(const fx of playerActionEffects){
-        const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=fx.kind==="attack"?45:35,cx=px+player.w/2,cy=py+player.h/2;
-        ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.rotate(ang+Math.PI/2);
-        if(fx.kind==="attack"){ctx.strokeStyle="#f4e5b1";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,43,-1.05,1.05);ctx.stroke();ctx.fillStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.strokeStyle="#49301f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-8);ctx.lineTo(0,-48);ctx.lineTo(5,-8);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#80502d";ctx.fillRect(-4,-8,8,25);}
-        else if(fx.kind==="mine"){ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,24);ctx.lineTo(0,-31);ctx.stroke();ctx.strokeStyle="#b58a56";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,24);ctx.lineTo(0,-31);ctx.stroke();ctx.fillStyle=fx.tool==="axe"||fx.tool==="woodAxe"?"#a66b3d":"#aeb8c4";ctx.strokeStyle="#3f4549";ctx.lineWidth=3;ctx.beginPath();if(fx.tool==="axe"||fx.tool==="woodAxe"){ctx.moveTo(-5,-30);ctx.lineTo(17,-43);ctx.lineTo(19,-25);ctx.lineTo(3,-17);}else{ctx.moveTo(-16,-31);ctx.lineTo(0,-42);ctx.lineTo(16,-31);ctx.lineTo(10,-24);ctx.lineTo(0,-31);ctx.lineTo(-10,-24);}ctx.closePath();ctx.fill();ctx.stroke();}
-        else{ctx.fillStyle="#80502d";ctx.fillRect(-4,-23,8,42);ctx.fillStyle="#d6b77d";ctx.fillRect(-15,-34,30,20);ctx.strokeStyle="#5a402b";ctx.lineWidth=2;ctx.strokeRect(-15,-34,30,20);}
+        const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=fx.kind==="attack"?39:30,cx=px+player.w/2,cy=py+player.h/2;
+        ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.scale(.86,.86);ctx.rotate(ang+Math.PI/2);
+        if(fx.kind==="attack"){
+          ctx.strokeStyle="#f4e5b1";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,38,-1.05,1.05);ctx.stroke();
+          ctx.fillStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.strokeStyle="#49301f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(0,-41);ctx.lineTo(4,-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#80502d";ctx.fillRect(-3,-7,6,21);
+        }else{
+          ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,17);ctx.lineTo(0,-12);ctx.stroke();
+          ctx.fillStyle="#d6b77d";ctx.beginPath();ctx.arc(0,-16,7,0,Math.PI*2);ctx.fill();
+          if(fx.tool==="axe"||fx.tool==="woodAxe"){
+            ctx.fillStyle="#a66b3d";ctx.strokeStyle="#3f4549";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-3,-19);ctx.lineTo(13,-31);ctx.lineTo(17,-17);ctx.lineTo(3,-10);ctx.closePath();ctx.fill();ctx.stroke();
+          }else if(fx.tool==="pickaxe"||fx.tool==="woodPickaxe"){
+            ctx.strokeStyle="#aeb8c4";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-13,-27);ctx.lineTo(13,-27);ctx.stroke();ctx.strokeStyle="#80502d";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,5);ctx.stroke();
+          }else if(fx.tool==="woodSword"||fx.tool==="stoneSword"){
+            ctx.strokeStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(13,-34);ctx.stroke();ctx.strokeStyle="#80502d";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-5,-20);ctx.lineTo(5,-12);ctx.stroke();
+          }else if(fx.tool){
+            ctx.font="20px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(itemIcons[fx.tool]||"✋",0,-29);
+          }
+        }
         ctx.restore();
       }
 
