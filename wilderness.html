@@ -52,7 +52,7 @@ h3{margin:0;color:#f0d9a7;font-size:20px;letter-spacing:2px;text-shadow:1px 2px 
 .slot .slot-icon{font-size:25px;line-height:1;display:inline-block}
 .slot .slot-icon.wood-tool{filter:sepia(1) saturate(2.1) hue-rotate(345deg) brightness(1.08)}
 .slot .slot-icon.stone-tool{filter:grayscale(1) contrast(1.25) brightness(1.15)}
-.slot .slot-icon.plank-icon{filter:sepia(.55) saturate(1.35) brightness(1.2)}
+.slot .slot-icon.plank-icon{font-size:0;width:30px;height:24px;display:inline-block;border:1px solid #76502e;border-radius:2px;box-shadow:inset 0 1px 0 #f2d4a0,inset 0 -2px 0 #80542f;background:repeating-linear-gradient(90deg,#bd8950 0 6px,#e0b779 6px 7px,#936039 7px 8px);}
 .slot .slot-name{max-width:100%;padding:0 3px;font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:#e5e9df}
 .slot .slot-count{position:absolute;right:6px;bottom:4px;font-weight:bold;font-size:13px;color:#fff}
 #bagSlots .slot{min-height:76px;border-color:#718675;background:linear-gradient(145deg,#34483b,#202f26)}
@@ -164,9 +164,16 @@ h3{margin:0;color:#f0d9a7;font-size:20px;letter-spacing:2px;text-shadow:1px 2px 
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
+const lightCanvas=document.createElement("canvas");
+const lightCtx=lightCanvas.getContext("2d");
 let W=innerWidth,H=innerHeight;
-canvas.width=W;canvas.height=H;
-onresize=()=>{W=innerWidth;H=innerHeight;canvas.width=W;canvas.height=H};
+function resizeCanvases(){
+ W=innerWidth;H=innerHeight;
+ canvas.width=W;canvas.height=H;
+ lightCanvas.width=W;lightCanvas.height=H;
+}
+resizeCanvases();
+onresize=resizeCanvases;
 
 const TILE=32;
 const WORLD_TILES=1800;
@@ -260,8 +267,8 @@ const RESOURCE_SLOTS=["wood","stone","sticks","dirt","fiber","berries","flowers"
 let bagSlots=Array(24).fill(null),hotbarSlots=Array(8).fill(null);
 let activeHotbar=0,selectedRecipe=-1,queuedCrafts=0,selectedBagIndex=-1;
 let craftedCounts={};
-const itemNames={wood:"Wood",stone:"Stone",sticks:"Sticks",dirt:"Dirt",fiber:"Fiber",berries:"Berries",flowers:"Flowers",ore:"Ore",food:"Food",meal:"Hearty meal",plank:"Wooden planks",woodBlock:"Wood block",woodAxe:"Wooden axe",woodPickaxe:"Wooden pickaxe",axe:"Stone axe",pickaxe:"Stone pickaxe",fire:"Campfire",wall:"Rough wood wall",supportWall:"Wooden plank wall",floor:"Rough wood floor",plankFloor:"Wooden plank floor",door:"Wooden door",roof:"Wooden roof",bed:"Bed",chest:"Wooden chest",largeChest:"Large chest",reinforcedChest:"Reinforced chest",bench:"Carpentry bench",chair:"Wooden chair",table:"Wooden table",plant:"Wooden plant pot",smallPack:"Small rucksack",mediumPack:"Medium rucksack",largePack:"Large rucksack"};
-const itemIcons={wood:"🪵",stone:"🪨",sticks:"🥢",dirt:"🟫",fiber:"🌿",berries:"🫐",flowers:"🌼",ore:"⛏️",food:"🍖",meal:"🍲",woodAxe:"🪓",woodPickaxe:"⛏️",axe:"🪓",pickaxe:"⛏️",fire:"🔥",wall:"🪵",supportWall:"🪵",floor:"🪵",plankFloor:"🪵",door:"🚪",roof:"🏠",bed:"🛏️",chest:"📦",largeChest:"🧰",reinforcedChest:"🔒",bench:"🪚",chair:"🪑",table:"🪑",plant:"🪴",plank:"🪵",woodBlock:"🪵",smallPack:"🎒",mediumPack:"🎒",largePack:"🎒"};
+const itemNames={wood:"Wood",stone:"Stone",sticks:"Sticks",dirt:"Dirt",fiber:"Fiber",berries:"Berries",flowers:"Flowers",ore:"Ore",food:"Food",meal:"Hearty meal",plank:"Wooden planks",woodAxe:"Wooden axe",woodPickaxe:"Wooden pickaxe",axe:"Stone axe",pickaxe:"Stone pickaxe",fire:"Campfire",wall:"Rough wood wall",supportWall:"Wooden plank wall",floor:"Rough wood floor",plankFloor:"Wooden plank floor",door:"Wooden door",roof:"Wooden roof",bed:"Bed",chest:"Wooden chest",largeChest:"Large chest",reinforcedChest:"Reinforced chest",bench:"Carpentry bench",chair:"Wooden chair",table:"Wooden table",plant:"Wooden plant pot",smallPack:"Small rucksack",mediumPack:"Medium rucksack",largePack:"Large rucksack"};
+const itemIcons={wood:"🪵",stone:"🪨",sticks:"🥢",dirt:"🟫",fiber:"🌿",berries:"🫐",flowers:"🌼",ore:"⛏️",food:"🍖",meal:"🍲",woodAxe:"🪓",woodPickaxe:"⛏️",axe:"🪓",pickaxe:"⛏️",fire:"🔥",wall:"🪵",supportWall:"🪵",floor:"🪵",plankFloor:"🪵",door:"🚪",roof:"🏠",bed:"🛏️",chest:"📦",largeChest:"🧰",reinforcedChest:"🔒",bench:"🪚",chair:"🪑",table:"🪑",plant:"🪴",plank:"▥",smallPack:"🎒",mediumPack:"🎒",largePack:"🎒"};
 
 
 function surfaceAt(x){
@@ -277,7 +284,7 @@ function terrainSolidAt(worldX,worldY){
 }
 function solidStructureAtCell(col,row){
  const x=col*TILE,y=row*TILE;
- return structures.some(st=>st.x===x&&st.cellY===y&&(["dirt","stone","woodBlock","supportWall","roof"].includes(st.type)||(st.type==="door"&&!st.open)));
+ return structures.some(st=>st.x===x&&st.cellY===y&&(["dirt","stone","plankBlock","supportWall","roof"].includes(st.type)||(st.type==="door"&&!st.open)));
 }
 function solidWorldCell(col,row){
  if(col<0||col>=WORLD_TILES||row<0)return false;
@@ -363,7 +370,7 @@ function confirmNewWorld(){
  newWorld();
 }
 function newWorld(){
- try{localStorage.removeItem("wildernessSaveV4");localStorage.removeItem("wildernessSaveV3");localStorage.removeItem("wildernessSaveV2");}catch(e){}
+ try{localStorage.removeItem("wildernessSaveV5");localStorage.removeItem("wildernessSaveV4");localStorage.removeItem("wildernessSaveV3");localStorage.removeItem("wildernessSaveV2");}catch(e){}
  seed=Math.floor(Math.random()*999999);
  player={x:100,y:200,w:23,h:43,vx:0,vy:0,ground:false,health:100,hunger:100,stamina:100,facing:1};
  inv={wood:0,stone:0,sticks:0,dirt:0,fiber:0,berries:3,flowers:0,ore:0,food:0,meal:0};
@@ -551,7 +558,7 @@ function canReach(point){
  return Math.abs(point.x-px)<=170&&Math.abs(point.y-py)<=145;
 }
 function selectedItem(){return hotbarSlots[activeHotbar];}
-function isPlaceableItem(id){return ["fire","wall","supportWall","floor","plankFloor","door","roof","bed","chest","largeChest","reinforcedChest","bench","chair","table","plant","woodBlock","wood","dirt","stone"].includes(id);}
+function isPlaceableItem(id){return ["fire","wall","supportWall","floor","plankFloor","door","roof","bed","chest","largeChest","reinforcedChest","bench","chair","table","plant","plank","dirt","stone"].includes(id);}
 function selectedTool(){
  const id=selectedItem();
  if(["woodAxe","axe","woodPickaxe","pickaxe"].includes(id))return id;
@@ -562,7 +569,7 @@ function requiredToolFor(type){
  if(type==="dirt"||type==="stone")return ["woodPickaxe","pickaxe"];
  if(type==="rock")return ["woodPickaxe","pickaxe"];
  if(type==="ore")return ["pickaxe"];
- if(["wall","supportWall","door","floor","plankFloor","roof","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","woodBlock"].includes(type))return ["woodAxe","axe"];
+ if(["wall","supportWall","door","floor","plankFloor","roof","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","plankBlock"].includes(type))return ["woodAxe","axe"];
  return [];
 }
 function toolIsCorrect(type){
@@ -617,8 +624,8 @@ function getDigTarget(point){
 function spawnDrop(item,x,y,count=1){
  for(let i=0;i<count;i++)groundDrops.push({item,x:x+(Math.random()-.5)*18,y:y-8,vx:(Math.random()-.5)*55,vy:-70-Math.random()*45});
 }
-function structuralType(st){return ["supportWall","woodBlock","stone","dirt","floor","plankFloor","roof","door"].includes(st.type);}
-function structureWeight(st){return ({supportWall:2,woodBlock:2,stone:3,dirt:2,floor:2,plankFloor:1,roof:1,door:2}[st.type]||1);}
+function structuralType(st){return ["supportWall","plankBlock","stone","dirt","floor","plankFloor","roof","door"].includes(st.type);}
+function structureWeight(st){return ({supportWall:2,plankBlock:2,stone:3,dirt:2,floor:2,plankFloor:1,roof:1,door:2}[st.type]||1);}
 function checkStructuralIntegrity(){
  if(!worldSettings.structuralCollapse&&!worldSettings.weightLimits)return;
  const pieces=structures.filter(structuralType),byCell=new Map(pieces.map(st=>[`${Math.round(st.x/TILE)}:${Math.round(st.cellY/TILE)}`,st]));
@@ -632,7 +639,7 @@ function checkStructuralIntegrity(){
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const key=`${col+dx}:${row+dy}`,next=byCell.get(key);if(next&&!visited.has(key)){visited.add(key);queue.push(next);}}
   }
   const totalWeight=component.reduce((n,st)=>n+structureWeight(st),0);
-  const supportCapacity=anchors.reduce((n,st)=>n+({stone:24,dirt:8,woodBlock:14,supportWall:18,floor:12,plankFloor:12,door:10}[st.type]||10),0);
+  const supportCapacity=anchors.reduce((n,st)=>n+({stone:24,dirt:8,plankBlock:14,supportWall:18,floor:12,plankFloor:12,door:10}[st.type]||10),0);
   const unsupported=worldSettings.structuralCollapse&&anchors.length===0;
   const overloaded=worldSettings.weightLimits&&anchors.length>0&&totalWeight>supportCapacity;
   if(unsupported||overloaded){
@@ -681,7 +688,9 @@ function digTarget(target){
  else if(type==="log"){drop("wood",2);drop("sticks",1);}
  else if(target.kind==="structure"&&type==="stone")drop("stone",1);
  else if(target.kind==="structure"&&type==="dirt")drop("dirt",1);
- else if(target.kind==="structure"&&["wall","supportWall","door","floor","plankFloor","roof","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","woodBlock"].includes(type))drop("wood",1);
+ else if(target.kind==="structure"&&type==="plankBlock")drop("plank",1);
+ else if(target.kind==="structure"&&["supportWall","door","plankFloor","roof","chair","table","plant","bed","chest","largeChest","reinforcedChest"].includes(type))drop("plank",1);
+ else if(target.kind==="structure"&&["wall","floor","bench"].includes(type))drop("wood",1);
  miningTarget=null;miningProgress=0;mouseAction.elapsed=0;
  if(target.kind==="structure")checkStructuralIntegrity();
  updateUI();detectHouses();saveWorld();return true;
@@ -891,7 +900,7 @@ function detectHouses(){
    if(!floor.every(s=>s&&(s.type==="floor"||s.type==="plankFloor"))||!roof.every(s=>s&&s.type==="roof"))continue;
    const leftSide=Array.from({length:height},(_,i)=>structureAtCell(left,top+1+i));
    const rightSide=Array.from({length:height},(_,i)=>structureAtCell(right,top+1+i));
-   const validSide=a=>a.every(s=>s&&["supportWall","woodBlock","stone","dirt"].includes(s.type))||a.filter(s=>s?.type==="door").length===1&&a.every(s=>s&&["supportWall","woodBlock","stone","dirt","door"].includes(s.type));
+   const validSide=a=>a.every(s=>s&&["supportWall","plankBlock","stone","dirt"].includes(s.type))||a.filter(s=>s?.type==="door").length===1&&a.every(s=>s&&["supportWall","plankBlock","stone","dirt","door"].includes(s.type));
    if(!validSide(leftSide)||!validSide(rightSide))continue;
    const sideDoors=[...leftSide,...rightSide].filter(s=>s.type==="door");if(!sideDoors.length)continue;
    const interior=[];for(let y=top+1;y<bottom;y++)for(let x=left+1;x<=right-1;x++)interior.push({x,y,s:structureAtCell(x,y)});
@@ -924,7 +933,7 @@ function detectHouses(){
    const left=segment[0]-1,right=segment[segment.length-1]+1,width=segment.length;let best=null;
    for(let height=3;height<=8;height++){
     const top=bottom-height-1,roof=segment.filter(col=>structureAtCell(col,top)?.type==='roof').length;
-    const sideCount=(side)=>Array.from({length:height},(_,i)=>structureAtCell(side,top+1+i)).filter(st=>st&&['supportWall','woodBlock','stone','dirt','door'].includes(st.type)).length;
+    const sideCount=(side)=>Array.from({length:height},(_,i)=>structureAtCell(side,top+1+i)).filter(st=>st&&['supportWall','plankBlock','stone','dirt','door'].includes(st.type)).length;
     const leftCount=sideCount(left),rightCount=sideCount(right),doors=[left,right].flatMap(side=>Array.from({length:height},(_,i)=>structureAtCell(side,top+1+i))).filter(st=>st?.type==='door').length;
     const progress=roof+leftCount+rightCount+doors;
     if(progress>0&&(!best||progress>best.progress))best={left,right,top,bottom,width,height,roof,leftCount,rightCount,doors,progress};
@@ -954,8 +963,18 @@ function renderHousing(){
 }
 function cycleHouse(){if(!detectedHouses.length)return;const idx=detectedHouses.findIndex(h=>h.id===viewHouseId);viewHouseId=detectedHouses[(idx+1)%detectedHouses.length].id;renderHousing();}
 function toggleHousing(force){const panel=document.getElementById('housingPanel');const open=typeof force==='boolean'?force:panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);if(open)renderHousing();}
-function saveWorld(){if(!gameStarted)return;try{const data={version:4,seed,terrain,objects,structures,enemies,groundDrops,terrainBlocks:[...terrainBlocks],minedTerrain:[...minedTerrain],player,inv,tools,day,time,craftedCounts,bagSlots,hotbarSlots,activeHotbar,worldSettings};localStorage.setItem('wildernessSaveV4',JSON.stringify(data));}catch(e){console.warn('Save failed',e);}}
-function loadWorld(){try{const raw=localStorage.getItem('wildernessSaveV4')||localStorage.getItem('wildernessSaveV3')||localStorage.getItem('wildernessSaveV2');if(!raw)return false;const d=JSON.parse(raw);if(![2,3,4].includes(d.version)||!Array.isArray(d.terrain)||d.terrain.length!==WORLD_TILES)return false;seed=d.seed;terrain=d.terrain;objects=d.objects||[];structures=d.structures||[];enemies=d.enemies||[];groundDrops=d.groundDrops||[];terrainBlocks=new Map(d.terrainBlocks||[]);minedTerrain=new Set(d.minedTerrain||[]);Object.assign(player,d.player||{});Object.assign(inv,d.inv||{});Object.assign(tools,d.tools||{});day=d.day||1;time=d.time||480;craftedCounts=d.craftedCounts||{};bagSlots=Array.isArray(d.bagSlots)?d.bagSlots.slice():Array(24).fill(null);while(bagSlots.length<24)bagSlots.push(null);hotbarSlots=Array.isArray(d.hotbarSlots)?d.hotbarSlots.slice(0,8):Array(8).fill(null);while(hotbarSlots.length<8)hotbarSlots.push(null);activeHotbar=Number.isInteger(d.activeHotbar)?d.activeHotbar:0;worldSettings={weightLimits:true,structuralCollapse:true,automaticFelling:true,...(d.worldSettings||{})};pendingWorldSettings={...worldSettings};return true;}catch(e){return false;}}
+function saveWorld(){if(!gameStarted)return;try{const data={version:5,seed,terrain,objects,structures,enemies,groundDrops,terrainBlocks:[...terrainBlocks],minedTerrain:[...minedTerrain],player,inv,tools,day,time,craftedCounts,bagSlots,hotbarSlots,activeHotbar,worldSettings};localStorage.setItem('wildernessSaveV5',JSON.stringify(data));}catch(e){console.warn('Save failed',e);}}
+function loadWorld(){try{const raw=localStorage.getItem('wildernessSaveV5')||localStorage.getItem('wildernessSaveV4')||localStorage.getItem('wildernessSaveV3')||localStorage.getItem('wildernessSaveV2');if(!raw)return false;const d=JSON.parse(raw);if(![2,3,4,5].includes(d.version)||!Array.isArray(d.terrain)||d.terrain.length!==WORLD_TILES)return false;seed=d.seed;terrain=d.terrain;objects=d.objects||[];structures=d.structures||[];enemies=d.enemies||[];groundDrops=d.groundDrops||[];terrainBlocks=new Map(d.terrainBlocks||[]);minedTerrain=new Set(d.minedTerrain||[]);Object.assign(player,d.player||{});Object.assign(inv,d.inv||{});Object.assign(tools,d.tools||{});day=d.day||1;time=d.time||480;craftedCounts=d.craftedCounts||{};
+ const legacyWoodBlocks=Math.max(0,Number(craftedCounts.woodBlock)||0);
+ if(legacyWoodBlocks)craftedCounts.plank=(craftedCounts.plank||0)+legacyWoodBlocks;
+ delete craftedCounts.woodBlock;
+ structures=structures.map(st=>st.type==="woodBlock"?{...st,type:"plankBlock",sourceItem:"plank"}:st);
+ bagSlots=Array.isArray(d.bagSlots)?d.bagSlots.slice():Array(24).fill(null);while(bagSlots.length<24)bagSlots.push(null);
+ hotbarSlots=Array.isArray(d.hotbarSlots)?d.hotbarSlots.slice(0,8):Array(8).fill(null);
+ while(hotbarSlots.length<8)hotbarSlots.push(null);
+ bagSlots=bagSlots.map(id=>id==="woodBlock"?"plank":id);
+ hotbarSlots=hotbarSlots.map(id=>id==="woodBlock"?"plank":id);
+ activeHotbar=Number.isInteger(d.activeHotbar)?d.activeHotbar:0;worldSettings={weightLimits:true,structuralCollapse:true,automaticFelling:true,...(d.worldSettings||{})};pendingWorldSettings={...worldSettings};return true;}catch(e){return false;}}
 function interactFurniture(){
  const px=player.x+player.w/2,py=player.y+player.h/2;const near=structures.filter(s=>Math.abs(s.x+16-px)<58&&Math.abs(s.cellY+16-py)<65).sort((a,b)=>Math.abs(a.x+16-px)-Math.abs(b.x+16-px))[0];
  if(!near){show('Nothing nearby to interact with.');return;}
@@ -1341,7 +1360,7 @@ function draw(){
  // Background structures (walls are behind foreground objects).
  for(let s of structures.filter(s=>(s.layer||"foreground")==="background")){
   let x=s.x-camera.x,y=(s.cellY??s.y)-camera.y+TILE;
-  if(s.type==="supportWall"){
+  if(s.type==="supportWall"||s.type==="plankBlock"){
    ctx.fillStyle="#d8bd8a";ctx.fillRect(x,y-32,32,32);
    ctx.strokeStyle="#98774d";ctx.strokeRect(x,y-32,32,32);
    for(let plank=0;plank<4;plank++){
@@ -1410,10 +1429,6 @@ function draw(){
   }
   if(s.type==="dirt"){ctx.fillStyle="#79583a";ctx.fillRect(x,y-32,32,32);ctx.strokeStyle="#4b3424";ctx.strokeRect(x,y-32,32,32);}
   if(s.type==="stone"){ctx.fillStyle="#687078";ctx.fillRect(x,y-32,32,32);ctx.strokeStyle="#454d53";ctx.strokeRect(x,y-32,32,32);ctx.fillStyle="#858d92";ctx.fillRect(x+5,y-24,5,4);ctx.fillRect(x+21,y-12,6,4);}
-  if(s.type==="woodBlock"){
-   ctx.fillStyle="#99653c";ctx.fillRect(x+1,y-31,30,31);ctx.strokeStyle="#4c321f";ctx.strokeRect(x+1,y-31,30,31);
-   ctx.strokeStyle="#c08b53";ctx.beginPath();ctx.moveTo(x+5,y-25);ctx.lineTo(x+26,y-25);ctx.moveTo(x+5,y-17);ctx.lineTo(x+26,y-17);ctx.stroke();
-  }
  }
 
  // World objects
@@ -1422,7 +1437,7 @@ function draw(){
  // Foreground structures.
  for(let s of structures.filter(s=>(s.layer||"foreground")==="foreground")){
   let x=s.x-camera.x,y=(s.cellY??s.y)-camera.y+TILE;
-  if(s.type==="supportWall"){
+  if(s.type==="supportWall"||s.type==="plankBlock"){
    ctx.fillStyle="#d8bd8a";ctx.fillRect(x,y-32,32,32);
    ctx.strokeStyle="#98774d";ctx.strokeRect(x,y-32,32,32);
    for(let plank=0;plank<4;plank++){
@@ -1491,10 +1506,6 @@ function draw(){
   }
   if(s.type==="dirt"){ctx.fillStyle="#79583a";ctx.fillRect(x,y-32,32,32);ctx.strokeStyle="#4b3424";ctx.strokeRect(x,y-32,32,32);}
   if(s.type==="stone"){ctx.fillStyle="#687078";ctx.fillRect(x,y-32,32,32);ctx.strokeStyle="#454d53";ctx.strokeRect(x,y-32,32,32);ctx.fillStyle="#858d92";ctx.fillRect(x+5,y-24,5,4);ctx.fillRect(x+21,y-12,6,4);}
-  if(s.type==="woodBlock"){
-   ctx.fillStyle="#99653c";ctx.fillRect(x+1,y-31,30,31);ctx.strokeStyle="#4c321f";ctx.strokeRect(x+1,y-31,30,31);
-   ctx.strokeStyle="#c08b53";ctx.beginPath();ctx.moveTo(x+5,y-25);ctx.lineTo(x+26,y-25);ctx.moveTo(x+5,y-17);ctx.lineTo(x+26,y-17);ctx.stroke();
-  }
  }
 
  // Distinct wildlife silhouettes
@@ -1535,25 +1546,34 @@ function draw(){
  ctx.fillRect(px+3,py+player.h-7,7,7);
  ctx.fillRect(px+14,py+player.h-7,7,7);
 
- // Night lighting
+ // Night lighting is composited from a separate layer so destination-out
+ // never erases the already-rendered world.
  if(night){
-  ctx.fillStyle="rgba(3,8,23,.53)";
-  ctx.fillRect(0,0,W,H);
-  ctx.globalCompositeOperation="destination-out";
-  let g=ctx.createRadialGradient(px+12,py+20,30,px+12,py+20,180);
-  g.addColorStop(0,"rgba(0,0,0,.8)");
-  g.addColorStop(1,"rgba(0,0,0,0)");
-  ctx.fillStyle=g;
-  ctx.fillRect(px-170,py-170,365,365);
-  for(let s of structures.filter(s=>s.type==="fire")){
-   let fx=s.x-camera.x+15,fy=s.y-camera.y-15;
-   let gg=ctx.createRadialGradient(fx,fy,5,fx,fy,110);
-   gg.addColorStop(0,"rgba(0,0,0,.8)");
-   gg.addColorStop(1,"rgba(0,0,0,0)");
-   ctx.fillStyle=gg;
-   ctx.fillRect(fx-110,fy-110,220,220);
+  lightCtx.clearRect(0,0,W,H);
+  lightCtx.globalCompositeOperation="source-over";
+  lightCtx.fillStyle="rgba(3,8,23,.58)";
+  lightCtx.fillRect(0,0,W,H);
+  lightCtx.globalCompositeOperation="destination-out";
+
+  const playerGlow=lightCtx.createRadialGradient(px+12,py+20,24,px+12,py+20,190);
+  playerGlow.addColorStop(0,"rgba(0,0,0,.96)");
+  playerGlow.addColorStop(.48,"rgba(0,0,0,.72)");
+  playerGlow.addColorStop(1,"rgba(0,0,0,0)");
+  lightCtx.fillStyle=playerGlow;
+  lightCtx.fillRect(px-180,py-180,385,385);
+
+  for(const fire of structures.filter(s=>s.type==="fire")){
+   const fx=fire.x-camera.x+15;
+   const fy=(fire.cellY??fire.y)-camera.y+TILE-19;
+   const fireGlow=lightCtx.createRadialGradient(fx,fy,5,fx,fy,145);
+   fireGlow.addColorStop(0,"rgba(0,0,0,.98)");
+   fireGlow.addColorStop(.42,"rgba(0,0,0,.72)");
+   fireGlow.addColorStop(1,"rgba(0,0,0,0)");
+   lightCtx.fillStyle=fireGlow;
+   lightCtx.fillRect(fx-145,fy-145,290,290);
   }
-  ctx.globalCompositeOperation="source-over";
+  lightCtx.globalCompositeOperation="source-over";
+  ctx.drawImage(lightCanvas,0,0);
  }
 
  // Reach indicator fades after the pointer stops moving.
@@ -1601,8 +1621,8 @@ function placeSelectedAt(point){
  const id=selectedItem();
  if(!isPlaceableItem(id)||itemCount(id)<=0){show("Select a block or building item in your hotbar first.");return false;}
  const cell=worldCell(point),layer=placementLayer(id);
- const blockItem=["dirt","stone","wood"].includes(id);
- const worldType=id==="wood"?"woodBlock":id;
+ const blockItem=["dirt","stone","plank"].includes(id);
+ const worldType=id==="plank"?"plankBlock":id;
  const occupied=structures.some(st=>st.x===cell.x&&st.cellY===cell.y&&(st.layer||"foreground")===layer);
  if(occupied){show("That space is already occupied.");return false;}
  // Resource blocks can only be placed into an empty tile, not over existing terrain.
@@ -1618,7 +1638,7 @@ function placementValid(point){
  if(!isPlaceableItem(id)||itemCount(id)<=0)return false;
  const c=worldCell(point),layer=placementLayer(id);
  const occupied=structures.some(st=>st.x===c.x&&st.cellY===c.y&&(st.layer||"foreground")===layer);
- const blockItem=["dirt","stone","wood"].includes(id);
+ const blockItem=["dirt","stone","plank"].includes(id);
  const empty= !blockItem || !solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE));
  return !occupied&&empty&&canReach(point);
 }
@@ -1732,7 +1752,7 @@ window.addEventListener("keyup",e=>{
 toggleInventory(false);
 toggleHousing(false);
 document.getElementById("chestPanel").classList.add("hidden");
-document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";
+document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV5")||localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";
 window.addEventListener("beforeunload",saveWorld);
 updateUI();
 requestAnimationFrame(loop);
