@@ -1057,8 +1057,8 @@
       { name: "Large chest", cost: { plank: 4, stone: 1 }, structure: "largeChest", bench: true },
       { name: "Reinforced chest", cost: { plank: 4, stone: 3, ore: 1 }, structure: "reinforcedChest", bench: true },
       { name: "Stonemason's bench", cost: { wood: 3, stone: 5 }, structure: "stoneBench" },
-      { name: "Stone wall", cost: { stone: 2 }, structure: "stoneWall", station: "stoneBench" },
-      { name: "Stone floor", cost: { stone: 2 }, structure: "stoneFloor", station: "stoneBench" },
+      { name: "Stone brick wall", cost: { stone: 2 }, structure: "stoneBrickWall", station: "stoneBench" },
+      { name: "Stone brick floor", cost: { stone: 2 }, structure: "stoneBrickFloor", station: "stoneBench" },
       { name: "Cooked food", cost: { food: 1 }, food: true },
       { name: "Hearty meal", cost: { food: 1, berries: 2 }, output: "meal", station: "fire" },
       { name: "Small rucksack", cost: { wood: 4, fiber: 2 }, pack: 4, output: "smallPack" },
@@ -1079,8 +1079,8 @@
       plankFloor: "Wooden plank floor", door: "Wooden door", bed: "Bed",
       chest: "Wooden chest", largeChest: "Large chest",
       reinforcedChest: "Reinforced chest", bench: "Carpentry bench",
-      stoneBench: "Stonemason's bench", stoneWall: "Stone wall",
-      stoneFloor: "Stone floor",
+      stoneBench: "Stonemason's bench", stoneBrickWall: "Stone brick wall",
+      stoneBrickFloor: "Stone brick floor",
       chair: "Wooden chair", table: "Wooden table", plant: "Wooden plant pot",
       smallPack: "Small rucksack", mediumPack: "Medium rucksack",
       largePack: "Large rucksack", triangle: "Wooden triangular block"
@@ -1092,7 +1092,7 @@
       fire: "🔥", torch: "🕯️", wall: "🪵", supportWall: "🪵",
       floor: "🪵", plankFloor: "🪵", door: "🚪", bed: "🛏️",
       chest: "📦", largeChest: "🧰", reinforcedChest: "🔒",
-      bench: "🪚", stoneBench: "🪨", stoneWall: "🧱", stoneFloor: "🧱",
+      bench: "🪚", stoneBench: "🪨", stoneBrickWall: "🧱", stoneBrickFloor: "🧱",
       chair: "🪑", table: "🪑", plant: "🪴",
       plank: "🪵", woodBlock: "🪵", smallPack: "🎒", mediumPack: "🎒",
       largePack: "🎒", triangle: "◢"
@@ -1131,7 +1131,7 @@
       return structures.some(st =>
         st.x === col * TILE &&
         st.cellY === row * TILE &&
-        ["floor", "plankFloor", "stoneFloor"].includes(st.type)
+        ["floor", "plankFloor", "stoneBrickFloor"].includes(st.type)
       );
     }
     function actorOverlapsSolid(x, y, w, h) {
@@ -1483,9 +1483,9 @@
       axe: `<path d="M18 59 43 12" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M37 7Q55 5 61 20L45 42 29 29 32 13Z" fill="#8d999f" stroke="#3f4b52" stroke-width="3"/><path d="m47 9 13 11-15 22-9-13Z" fill="#dce3e5"/>`,
       pickaxe: `<path d="M30 60 34 14" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M5 20Q31 1 60 16L52 30Q32 20 12 35Z" fill="#87949b" stroke="#3f4b52" stroke-width="3"/><path d="m5 20 15-12-5 27Z M60 16 45 7l7 28Z" fill="#dce3e5"/>`,
       stoneBench: `<path d="M7 24H57V34H7Z" fill="#727b80" stroke="#303a40" stroke-width="3"/><path d="M12 34H20V59H12ZM45 34H53V59H45Z" fill="#59636a" stroke="#303a40" stroke-width="2"/><path d="M14 18H50V24H14Z" fill="#aab1b4" stroke="#59636a" stroke-width="2"/><path d="M24 11 33 5 42 12 35 19Z" fill="#858f95" stroke="#3f4b52" stroke-width="2"/>`,
-      stoneWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M7 23H57M7 40H57M24 8V23M43 24V40M18 41V56" stroke="#a5adb1" stroke-width="3"/>`,
-      stoneFloor: `<rect x="5" y="7" width="54" height="16" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M8 13H56M8 19H56M24 8V13M43 14V19" stroke="#a5adb1" stroke-width="2"/>`,
-      stoneRoof: `<path d="M3 35 32 7 61 35H52L32 17 12 35Z" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M9 39H55" stroke="#a5adb1" stroke-width="5"/>`,
+      stoneBrickWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M7 23H57M7 40H57M24 8V23M43 24V40M18 41V56" stroke="#a5adb1" stroke-width="3"/>`,
+      stoneBrickFloor: `<rect x="5" y="7" width="54" height="16" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M8 13H56M8 19H56M24 8V13M43 14V19" stroke="#a5adb1" stroke-width="2"/>`,
+      stoneBrickRoof: `<path d="M3 35 32 7 61 35H52L32 17 12 35Z" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M9 39H55" stroke="#a5adb1" stroke-width="5"/>`,
       bench: `<path d="M7 24H57V34H7Z" fill="#a66d3c" stroke="#56351f" stroke-width="3"/><path d="M12 34H20V59H12ZM45 34H53V59H45Z" fill="#80502d" stroke="#56351f" stroke-width="2"/><path d="M14 18H50V24H14Z" fill="#d0a06a" stroke="#704322" stroke-width="2"/><path d="M40 13 53 8 57 13 44 19Z" fill="#b9c1c4" stroke="#465158" stroke-width="2"/>`,
       fire: `<path d="M8 49H56L51 58H13Z" fill="#555d60"/><path d="M15 51 25 43 45 52" fill="none" stroke="#80502d" stroke-width="7"/><path d="M31 50C10 33 29 22 30 7C47 24 52 35 31 50Z" fill="#f18a27"/><path d="M32 48C22 36 34 30 36 20C46 34 42 42 32 48Z" fill="#ffe47b"/>`,
       wall: `<rect x="5" y="7" width="54" height="50" rx="2" fill="#79502f" stroke="#4d3423" stroke-width="3"/><path d="M8 21H56M8 38H56M22 8V21M43 22V38M18 39V56" stroke="#b18454" stroke-width="4"/><path d="M12 14h7m26 16h7M10 47h6" stroke="#56351f" stroke-width="2"/>`,
@@ -1537,7 +1537,7 @@
         dh = 32;
         dw = 32;
         dx = x;
-      } else if (["wall", "supportWall", "stoneWall"].includes(s.type)) {
+      } else if (["wall", "supportWall", "stoneBrickWall"].includes(s.type)) {
         ctx.save();
         ctx.fillStyle = s.type === "wall" ? "#79502f" : s.type === "supportWall" ? "#d8bd8a" : "#737d83";
         ctx.fillRect(x, y - 32, 32, 32);
@@ -1549,7 +1549,7 @@
         ctx.restore(); return true;
       } else if (["woodBlock", "stone", "dirt"].includes(s.type)) {
         dy = y - 32; dh = 32; dw = 32; dx = x;
-      } else if (["roof", "stoneRoof"].includes(s.type)) {
+      } else if (["roof", "stoneBrickRoof"].includes(s.type)) {
         dy = y - 32; dh = 32; dw = 32; dx = x;
       } else if (s.type === "door") {
         ctx.save(); ctx.fillStyle = "#4a3325"; ctx.fillRect(x, y - 64, 32, 64);
@@ -1855,7 +1855,7 @@
     }
 
     function isPlaceableItem(id) {
-      return ["fire", "torch", "wall", "supportWall", "floor", "plankFloor", "door", "bed", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench", "stoneWall", "stoneFloor", "chair", "table", "plant", "woodBlock", "plank", "wood", "dirt", "stone", "triangle"].includes(id);
+      return ["fire", "torch", "wall", "supportWall", "floor", "plankFloor", "door", "bed", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench", "stoneBrickWall", "stoneBrickFloor", "chair", "table", "plant", "woodBlock", "plank", "wood", "dirt", "stone", "triangle"].includes(id);
     }
 
     function selectedTool() {
@@ -1866,10 +1866,10 @@
 
     function requiredToolFor(type) {
       if (type === "tree") return ["woodAxe", "axe"];
-      if (type === "dirt" || type === "stone") return ["woodPickaxe", "pickaxe"];
+      if (type === "dirt" || type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
       if (type === "rock") return ["woodPickaxe", "pickaxe"];
       if (type === "ore") return ["pickaxe"];
-      if (["stoneBench", "stoneWall", "stoneFloor", "stoneRoof"].includes(type)) return ["woodPickaxe", "pickaxe"];
+      if (["stoneBench", "stoneBrickWall", "stoneBrickFloor", "stoneBrickRoof"].includes(type)) return ["woodPickaxe", "pickaxe"];
       if (["wall", "supportWall", "door", "floor", "plankFloor", "bench", "chair", "table", "plant", "bed", "chest", "largeChest", "reinforcedChest", "fire", "woodBlock", "plank", "triangle"].includes(type)) return ["woodAxe", "axe"];
       return [];
     }
@@ -1967,17 +1967,17 @@
       // Background wall tiles are a lining layer: they never occupy structural
       // cells, carry building weight, or provide support.
       if ((st.layer || "foreground") === "background") return false;
-      return ["woodBlock", "plank", "triangle", "stone", "dirt", "floor", "plankFloor", "stoneFloor", "roof", "stoneRoof", "door"].includes(st.type);
+      return ["woodBlock", "plank", "triangle", "stoneBrickBlock", "dirt", "floor", "plankFloor", "stoneBrickFloor", "roof", "stoneBrickRoof", "door"].includes(st.type);
     }
 
     function structureWeight(st) {
-      return ({ wall: 2, supportWall: 2, stoneWall: 4, woodBlock: 2, plank: 2, triangle: 2, stone: 3, dirt: 2, floor: 2, plankFloor: 1, stoneFloor: 4, roof: 1, stoneRoof: 3, door: 2 }[st.type] || 1);
+      return ({ wall: 2, supportWall: 2, stoneBrickWall: 4, woodBlock: 2, plank: 2, triangle: 2, stoneBrickBlock: 3, dirt: 2, floor: 2, plankFloor: 1, stoneBrickFloor: 4, roof: 1, stoneBrickRoof: 3, door: 2 }[st.type] || 1);
     }
 
     function placementWouldOverload(point) {
       if (!worldSettings.weightLimits) return false;
       const id = selectedItem();
-      const worldType = id === "wood" ? "woodBlock" : id;
+      const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
       const cell = worldCell(point);
       const candidate = { x: cell.x, cellY: cell.y, type: worldType, layer: placementLayer(id) };
       if (!structuralType(candidate)) return false;
@@ -1999,7 +1999,7 @@
         }
       }
       const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
-      const supportCapacity = anchors.reduce((n, st) => n + ({ stone: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneWall: 60, floor: 24, plankFloor: 24, stoneFloor: 48, stoneRoof: 20, door: 20 }[st.type] || 20), 0);
+      const supportCapacity = anchors.reduce((n, st) => n + ({ stoneBrickBlock: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneBrickWall: 60, floor: 24, plankFloor: 24, stoneBrickFloor: 48, stoneBrickRoof: 20, door: 20 }[st.type] || 20), 0);
       return anchors.length > 0 && totalWeight > supportCapacity;
     }
 
@@ -2029,7 +2029,7 @@
           }
         }
         const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
-        const supportCapacity = anchors.reduce((n, st) => n + ({ stone: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneWall: 60, floor: 24, plankFloor: 24, stoneFloor: 48, stoneRoof: 20, door: 20 }[st.type] || 20), 0);
+        const supportCapacity = anchors.reduce((n, st) => n + ({ stoneBrickBlock: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneBrickWall: 60, floor: 24, plankFloor: 24, stoneBrickFloor: 48, stoneBrickRoof: 20, door: 20 }[st.type] || 20), 0);
         const unsupported = worldSettings.structuralCollapse && anchors.length === 0;
         const overloaded = worldSettings.weightLimits && anchors.length > 0 && totalWeight > supportCapacity;
         if (unsupported || overloaded) {
@@ -2040,7 +2040,7 @@
             const idx = structures.indexOf(st);
             if (idx >= 0) structures.splice(idx, 1);
             spawnDrop(st.type === "triangle" ? "triangle" : st.type === "stone" ? "stone" : st.type === "plank" ? "plank" : st.type === "door" ? "door" : "wood", st.x + 16, st.cellY + 12, 1);
-            if (["wall", "supportWall", "stoneWall"].includes(st.type)) {
+            if (["wall", "supportWall", "stoneBrickWall"].includes(st.type)) {
               for (let j = structures.length - 1; j >= 0; j--) {
                 const attached = structures[j];
                 if (attached.x === st.x && attached.cellY === st.cellY && (attached.layer === "decoration" || attached.type === "door")) {
@@ -2081,7 +2081,7 @@
       } else if (target.kind === "structure") {
         const structureIndex = structures.indexOf(obj);
         if (structureIndex >= 0) structures.splice(structureIndex, 1);
-        if (["wall", "supportWall", "stoneWall"].includes(type)) {
+        if (["wall", "supportWall", "stoneBrickWall"].includes(type)) {
           for (let i = structures.length - 1; i >= 0; i--) {
             const dependent = structures[i];
             if (dependent.x === obj.x && dependent.cellY === obj.cellY && dependent.layer === "decoration") {
@@ -2118,9 +2118,9 @@
         drop("wood", 2);
         drop("sticks", 1);
       } else if (target.kind === "structure" && (type === "bench" || type === "stoneBench")) drop(type, 1);
-      else if (target.kind === "structure" && type === "stone") drop("stone", 1);
+      else if (target.kind === "structure" && type === "stoneBrickBlock") drop("stone", 1);
       else if (target.kind === "structure" && type === "dirt") drop("dirt", 1);
-      else if (target.kind === "structure" && ["stoneBench", "stoneWall", "stoneFloor", "stoneRoof"].includes(type)) drop("stone", 2);
+      else if (target.kind === "structure" && ["stoneBench", "stoneBrickWall", "stoneBrickFloor", "stoneBrickRoof"].includes(type)) drop("stone", 2);
       else if (target.kind === "structure" && ["wall", "supportWall", "door", "floor", "plankFloor", "roof", "bench", "chair", "table", "plant", "bed", "chest", "largeChest", "reinforcedChest", "woodBlock"].includes(type)) drop("wood", 1);
       else if (target.kind === "structure" && type === "triangle") drop("triangle", 1);
       else if (target.kind === "structure" && type === "plank") drop("plank", 1);
@@ -2399,9 +2399,9 @@
     function detectHouses() {
       const found = [];
       let id = 0;
-      const blockTypes = ["woodBlock", "plank", "stone", "dirt"];
+      const blockTypes = ["woodBlock", "plank", "stoneBrickBlock"];
       const blockAt = (col, row) => structures.find(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && blockTypes.includes(st.type));
-      const backgroundAt = (col, row) => structures.some(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
+      const backgroundAt = (col, row) => structures.some(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && st.layer === "background" && ["wall", "supportWall", "stoneBrickWall"].includes(st.type));
       const doors = structures.filter(st => st.type === "door");
       for (const door of doors) {
         const dc = Math.round(door.x / TILE), dr = Math.round(door.cellY / TILE);
@@ -2566,7 +2566,7 @@
         structures.forEach(st => {
           if (st.type === "plankBlock") st.type = "plank";
           if (st.sourceItem === "plankBlock") st.sourceItem = "plank";
-          if (["wall", "supportWall", "stoneWall"].includes(st.type)) st.layer = "background";
+          if (["wall", "supportWall", "stoneBrickWall"].includes(st.type)) st.layer = "background";
           else if (st.type === "door") st.layer = "foreground";
           else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(st.type)) st.layer = "decoration";
         });
@@ -2848,7 +2848,7 @@
         for (let col = Math.floor((player.x + 2) / TILE); col <= Math.floor((player.x + player.w - 2) / TILE); col++) {
           if (col < 0 || col >= WORLD_TILES) continue;
           for (let row = firstRow; row <= lastRow; row++) {
-            if (solidWorldCell(col, row) || structures.some(st => st.x === col * TILE && st.cellY === row * TILE && (st.type === "floor" || st.type === "plankFloor" || st.type === "stoneFloor"))) {
+            if (solidWorldCell(col, row) || structures.some(st => st.x === col * TILE && st.cellY === row * TILE && (st.type === "floor" || st.type === "plankFloor" || st.type === "stoneBrickFloor"))) {
               const top = row * TILE;
               if (landingTop === null || top < landingTop) landingTop = top;
               break;
@@ -3981,13 +3981,13 @@
       return structures.some(st =>
         st.x === cellX &&
         st.cellY === cellY &&
-        ["wall", "supportWall", "stoneWall"].includes(st.type) &&
+        ["wall", "supportWall", "stoneBrickWall"].includes(st.type) &&
         ((st.layer || "background") === "background")
       );
     }
 
     function placementLayer(id) {
-      if (["wall", "supportWall", "stoneWall"].includes(id)) return "background";
+      if (["wall", "supportWall", "stoneBrickWall"].includes(id)) return "background";
       if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id)) return "decoration";
       return "foreground";
     }
@@ -4000,7 +4000,7 @@
       }
       const cell = worldCell(point), layer = placementLayer(id);
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
-      const worldType = id === "wood" ? "woodBlock" : id;
+      const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
       const occupied = structures.some(st => st.x === cell.x && st.cellY === cell.y && (st.layer || "foreground") === layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE) || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
       if (occupied || doorUpperOccupied) {
