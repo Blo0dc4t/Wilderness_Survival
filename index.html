@@ -873,11 +873,11 @@
   <div id="help">
     <b>CONTROLS</b><br>
     A / D or ← / → : Move<br>
-    W : Jump<br>
-    Left click / hold : Mine resources and blocks<br>
+    W : Jump / climb ladders · S : climb down / drop through trapdoors<br>
+    Left click : Attack creatures in click direction · Hold : Mine<br>
     Right click / drag : Place selected building items<br>
     F : Eat berries / cooked food<br>
-    Q : Attack with equipped weapon<br>
+    Q : Quick attack in facing direction<br>
     I : Inventory · H : Housing inspection · E : Interact<br>
     B : Toggle building mode · V : Toggle house outlines<br>
     Mouse wheel / 1-8 : Select hotbar item (shows item name)<br>
@@ -1029,6 +1029,7 @@
     let viewHouseId = null;
     let mouseAction = { button: -1, screenX: 0, screenY: 0, elapsed: 0, dragCells: [], lastCell: null };
     let miningTarget = null, miningProgress = 0;
+    let playerActionEffects = [];
     let mouseWorld = { x: 0, y: 0 }, mouseLastMoved = 0;
     let worldSettings = { weightLimits: true, structuralCollapse: true, automaticFelling: true };
     let pendingWorldSettings = { ...worldSettings };
@@ -1061,6 +1062,11 @@
       { name: "Stonemason's bench", cost: { wood: 3, stone: 5 }, structure: "stoneBench" },
       { name: "Stone brick wall", cost: { stone: 2 }, structure: "stoneBrickWall", station: "stoneBench" },
       { name: "Stone brick floor", cost: { stone: 2 }, structure: "stoneBrickFloor", station: "stoneBench" },
+      { name: "Stone brick support wall", cost: { stone: 2 }, structure: "stoneBrickSupportWall", station: "stoneBench" },
+      { name: "Stone triangular block", cost: { stone: 2 }, structure: "stoneBrickTriangle", station: "stoneBench" },
+      { name: "Stone brick roof", cost: { stone: 3 }, structure: "stoneBrickRoof", station: "stoneBench" },
+      { name: "Wooden trapdoor", cost: { plank: 2 }, structure: "trapdoor", bench: true },
+      { name: "Wooden ladder", cost: { plank: 2 }, structure: "ladder", bench: true },
       { name: "Cooked food", cost: { food: 1 }, food: true },
       { name: "Hearty meal", cost: { food: 1, berries: 2 }, output: "meal", station: "fire" },
       { name: "Small rucksack", cost: { wood: 4, fiber: 2 }, pack: 4, output: "smallPack" },
@@ -1082,7 +1088,7 @@
       chest: "Wooden chest", largeChest: "Large chest",
       reinforcedChest: "Reinforced chest", bench: "Carpentry bench",
       stoneBench: "Stonemason's bench", stoneBrickWall: "Stone brick wall",
-      stoneBrickFloor: "Stone brick floor",
+      stoneBrickFloor: "Stone brick floor", stoneBrickSupportWall: "Stone brick support wall", stoneBrickTriangle: "Stone triangular block", stoneBrickRoof: "Stone brick roof", trapdoor: "Wooden trapdoor", ladder: "Wooden ladder",
       chair: "Wooden chair", table: "Wooden table", plant: "Wooden plant pot",
       smallPack: "Small rucksack", mediumPack: "Medium rucksack",
       largePack: "Large rucksack", triangle: "Wooden triangular block", woodSword: "Wooden sword", stoneSword: "Stone sword"
@@ -1094,7 +1100,7 @@
       fire: "🔥", torch: "🕯️", wall: "🪵", supportWall: "🪵",
       floor: "🪵", plankFloor: "🪵", door: "🚪", bed: "🛏️",
       chest: "📦", largeChest: "🧰", reinforcedChest: "🔒",
-      bench: "🪚", stoneBench: "🪨", stoneBrickWall: "🧱", stoneBrickFloor: "🧱",
+      bench: "🪚", stoneBench: "🪨", stoneBrickWall: "🧱", stoneBrickFloor: "🧱", stoneBrickSupportWall: "🧱", stoneBrickTriangle: "◢", stoneBrickRoof: "🔺", trapdoor: "▱", ladder: "🪜",
       chair: "🪑", table: "🪑", plant: "🪴",
       plank: "🪵", woodBlock: "🪵", smallPack: "🎒", mediumPack: "🎒",
       largePack: "🎒", triangle: "◢", woodSword: "🗡️", stoneSword: "⚔️"
@@ -1130,11 +1136,11 @@
       return solidWorldCell(Math.floor(x / TILE), Math.floor(y / TILE));
     }
     function floorStructureAtCell(col, row) {
-      return structures.some(st =>
-        st.x === col * TILE &&
-        st.cellY === row * TILE &&
-        ["floor", "plankFloor", "stoneBrickFloor"].includes(st.type)
-      );
+      return structures.some(st=>st.x===col*TILE&&st.cellY===row*TILE&&["floor","plankFloor","stoneBrickFloor","trapdoor"].includes(st.type));
+    }
+    function ladderNearActor(actor) {
+      const cx=actor.x+actor.w/2,cy=actor.y+actor.h/2;
+      return structures.find(st=>st.type==="ladder"&&Math.abs(st.x+TILE/2-cx)<22&&cy>=st.cellY-TILE&&cy<=st.cellY+TILE*2);
     }
     function actorOverlapsSolid(x, y, w, h) {
       const left = Math.floor((x + 1) / TILE), right = Math.floor((x + w - 1) / TILE);
@@ -1159,7 +1165,7 @@
         const col = Math.floor(sampleX / TILE);
         if (col < 0 || col >= WORLD_TILES) continue;
         for (const st of structures) {
-          if (st.type !== "triangle" || Math.floor(st.x / TILE) !== col) continue;
+          if (!["triangle","stoneBrickTriangle"].includes(st.type) || Math.floor(st.x / TILE) !== col) continue;
           const surface = triangleSurfaceAt(st, sampleX);
           if (surface >= foot - 3 && surface <= foot + 3 && (top === null || surface < top)) top = surface;
         }
@@ -1435,6 +1441,7 @@
       queuedCrafts = 0;
       selectedBagIndex = -1;
       selectedBuild = 0;
+      selectedBlockRotation = 0; playerActionEffects = [];
       building = false;
       dead = false;
       gameStarted = true;
@@ -1516,7 +1523,11 @@
       plant: `<path d="M17 37H47L43 59H21Z" fill="#9a6032" stroke="#56351f" stroke-width="3"/><path d="M32 38V14M31 27Q9 25 13 8Q29 8 31 27M33 30Q55 27 51 10Q36 10 33 30" fill="#4f9b54" stroke="#28613a" stroke-width="3"/>`,
       plank: `<rect x="0" y="0" width="64" height="64" fill="#bd8b53" stroke="#684326" stroke-width="3"/><path d="M2 2H62V20H2Z" fill="#e2c18b"/><path d="M2 22H62V42H2Z" fill="#d3a66f"/><path d="M2 44H62V62H2Z" fill="#bd8b53"/><path d="M2 21H62M2 43H62" stroke="#76502f" stroke-width="3"/><path d="M7 7H57M7 28H57M7 50H57" stroke="#f0d5a5" stroke-width="2" stroke-linecap="round"/><path d="M13 11h8m18 0h10M20 33h9m12 0h12M9 55h10m21 0h13" stroke="#9a673d" stroke-width="2" stroke-linecap="round"/>`,
       woodBlock: `<rect x="5" y="5" width="54" height="54" fill="#99653c" stroke="#4c321f" stroke-width="3"/><path d="M11 19H53M11 34H53M11 49H53" stroke="#c08b53" stroke-width="3"/>`,
-      triangle: `<path d="M0 64 64 64 64 0Z" fill="#c69a63"/><path d="M0 64H64V0" fill="none" stroke="#563b26" stroke-width="2" stroke-linejoin="miter"/><path d="M0 64 64 0" fill="none" stroke="#563b26" stroke-width="1.5" stroke-linecap="butt"/><path d="M9 55 55 9M20 64 64 20M0 44 44 0" stroke="#e0bb86" stroke-width="2" stroke-linecap="butt"/>`
+      triangle: `<path d="M0 64H64V0Z" fill="#c69a63" stroke="#563b26" stroke-width="2"/><path d="M9 55 55 9M20 64 64 20M0 44 44 0" stroke="#e0bb86" stroke-width="2"/>`,
+      stoneBrickSupportWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M18 9V55M32 9V55M46 9V55" stroke="#a5adb1" stroke-width="3"/>`,
+      stoneBrickTriangle: `<path d="M0 64H64V0Z" fill="#737d83" stroke="#3e484e" stroke-width="2"/><path d="M9 55 55 9M20 64 64 20M0 44 44 0" stroke="#a5adb1" stroke-width="2"/>`,
+      trapdoor: `<rect x="1" y="5" width="62" height="15" fill="#956039" stroke="#593c27" stroke-width="3"/><path d="M12 7V18M32 7V18M52 7V18" stroke="#d9b16d" stroke-width="2"/>`,
+      ladder: `<path d="M12 3V61M52 3V61M12 13H52M12 25H52M12 37H52M12 49H52" fill="none" stroke="#956039" stroke-width="6"/>`
     };
     const sharedWorldTypes = new Set(Object.keys(sharedItemSvg));
     const sharedWorldImageCache = {};
@@ -1540,11 +1551,9 @@
       const img = sharedWorldImage(s.type);
       if (!img.complete || !img.naturalWidth) return true;
       let dx = x, dy = y - 40, dw = 36, dh = 40;
-      if (["floor", "plankFloor"].includes(s.type)) {
-        dy = y - 24;
-        dh = 24;
-        dw = 36;
-        dx = x - 2;
+      if (["floor","plankFloor","stoneBrickFloor"].includes(s.type)) { dy=y-10.67; dh=10.67; dw=32; dx=x;
+      } else if (s.type==="trapdoor") { dy=y-12; dh=12; dw=32; dx=x;
+      } else if (s.type==="ladder") { dy=y-32; dh=32; dw=32; dx=x;
       } else if (s.type === "plank") {
         dy = y - 32;
         dh = 32;
@@ -1629,7 +1638,7 @@
       const count = itemCount(id), name = id ? (itemNames[id] || id) : "Empty", icon = id ? itemIconMarkup(id) : "＋";
       const active = area === "hotbar" && index === activeHotbar;
       const iconClass = ["woodAxe", "woodPickaxe", "axe", "pickaxe"].includes(id) ? "tool-vector" : id === "plank" ? "plank-icon" : "";
-      const rotationStyle = area === "hotbar" && active && id === "triangle" ? ` style="transform:rotate(${selectedBlockRotation * 90}deg)"` : "";
+      const rotationStyle = area === "hotbar" && (id === "triangle" || id === "stoneBrickTriangle") ? ` style="transform:rotate(${selectedBlockRotation * 90}deg)"` : "";
       return `<button class="slot${active ? " active" : ""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" aria-label="${name}" title="${name}"><span class="slot-icon ${iconClass}"${rotationStyle}>${icon}</span><span class="slot-name">${name}</span>${id ? `<span class="slot-count">${count}</span>` : ""}</button>`;
     }
 
@@ -1896,7 +1905,7 @@
     }
 
     function isPlaceableItem(id) {
-      return ["fire", "torch", "wall", "supportWall", "floor", "plankFloor", "door", "bed", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench", "stoneBrickWall", "stoneBrickFloor", "chair", "table", "plant", "woodBlock", "plank", "wood", "dirt", "stone", "triangle"].includes(id);
+      return ["fire","torch","wall","supportWall","floor","plankFloor","stoneBrickFloor","door","trapdoor","ladder","bed","chest","largeChest","reinforcedChest","bench","stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickTriangle","stoneBrickRoof","chair","table","plant","woodBlock","plank","wood","dirt","stone","triangle"].includes(id);
     }
 
     function selectedTool() {
@@ -1910,7 +1919,7 @@
       if (type === "dirt" || type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
       if (type === "rock") return ["woodPickaxe", "pickaxe"];
       if (type === "ore") return ["pickaxe"];
-      if (["stoneBench", "stoneBrickWall", "stoneBrickFloor", "stoneBrickRoof"].includes(type)) return ["woodPickaxe", "pickaxe"];
+      if (["stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickFloor","stoneBrickRoof","stoneBrickTriangle"].includes(type)) return ["woodPickaxe", "pickaxe"];
       if (["wall", "supportWall", "door", "floor", "plankFloor", "bench", "chair", "table", "plant", "bed", "chest", "largeChest", "reinforcedChest", "fire", "woodBlock", "plank", "triangle"].includes(type)) return ["woodAxe", "axe"];
       return [];
     }
@@ -2009,10 +2018,10 @@
     function structureDropItem(st) {
       const canonical = {
         woodBlock: "wood", stoneBrickBlock: "stone", plank: "plank",
-        triangle: "triangle", dirt: "dirt",
-        wall: "wall", supportWall: "supportWall", stoneBrickWall: "stoneBrickWall",
+        triangle: "triangle", stoneBrickTriangle: "stoneBrickTriangle", dirt: "dirt",
+        wall: "wall", supportWall: "supportWall", stoneBrickWall: "stoneBrickWall", stoneBrickSupportWall: "stoneBrickSupportWall",
         floor: "floor", plankFloor: "plankFloor", stoneBrickFloor: "stoneBrickFloor",
-        roof: "roof", stoneBrickRoof: "stoneBrickRoof",
+        roof: "roof", stoneBrickRoof: "stoneBrickRoof", trapdoor: "trapdoor", ladder: "ladder",
         door: "door", bench: "bench", stoneBench: "stoneBench",
         fire: "fire", torch: "torch", bed: "bed", chest: "chest",
         largeChest: "largeChest", reinforcedChest: "reinforcedChest",
@@ -2026,11 +2035,11 @@
       // Background wall tiles are a lining layer: they never occupy structural
       // cells, carry building weight, or provide support.
       if ((st.layer || "foreground") === "background") return false;
-      return ["woodBlock", "plank", "triangle", "stoneBrickBlock", "dirt", "floor", "plankFloor", "stoneBrickFloor", "roof", "stoneBrickRoof", "door"].includes(st.type);
+      return ["woodBlock","plank","triangle","stoneBrickTriangle","stoneBrickBlock","dirt","floor","plankFloor","stoneBrickFloor","roof","stoneBrickRoof","door","trapdoor"].includes(st.type);
     }
 
     function structureWeight(st) {
-      return ({ wall: 2, supportWall: 2, stoneBrickWall: 4, woodBlock: 2, plank: 2, triangle: 2, stoneBrickBlock: 3, dirt: 2, floor: 2, plankFloor: 1, stoneBrickFloor: 4, roof: 1, stoneBrickRoof: 3, door: 2 }[st.type] || 1);
+      return ({ wall: 2, supportWall: 2, stoneBrickWall: 4, woodBlock: 2, plank: 2, triangle: 2, stoneBrickBlock: 3, dirt: 2, floor: 2, plankFloor: 1, stoneBrickFloor: 4, stoneBrickSupportWall: 4, stoneBrickTriangle: 3, roof: 1, stoneBrickRoof: 3, door: 2, trapdoor: 2 }[st.type] || 1);
     }
 
     function structuralCells(st) {
@@ -2090,9 +2099,15 @@
       if (collapsed) { show(collapsed+' unsupported or overloaded building piece'+(collapsed===1?'':'s')+' collapsed.'); detectHouses(); saveWorld(); }
     }
 
+    function addPlayerActionEffect(kind,point=null) {
+      const cx=player.x+player.w/2,cy=player.y+player.h/2;
+      playerActionEffects.push({kind,angle:point?Math.atan2(point.y-cy,point.x-cx):(player.facing===1?0:Math.PI),life:0,duration:kind==="attack"?.34:.24});
+      if(playerActionEffects.length>8)playerActionEffects.shift();
+    }
     function digTarget(target) {
       if (!target || !canReach(mouseWorld)) return false;
       const type = target.type;
+      addPlayerActionEffect("mine",mouseWorld);
       if (!toolIsCorrect(type)) {
         show(type === "tree" ? "Select an axe in your hotbar to chop trees." : type === "rock" || type === "dirt" || type === "stone" ? "Select a pickaxe in your hotbar to mine this." : type === "ore" ? "Select a stone pickaxe to mine ore." : "Select a tool in your hotbar to break this block.");
         return false;
@@ -2389,34 +2404,15 @@
       return true;
     }
 
-    function attack() {
-      if (attackCooldown > 0) return;
-      attackCooldown = .55;
-      let e = enemies.find(e =>
-        Math.abs(e.x - player.x) < 75 &&
-        Math.abs(e.y - player.y) < 70 &&
-        Math.sign(e.x - player.x) === player.facing
-      );
-      if (e) {
-        const weapon = selectedItem();
-        const damage = weapon === "stoneSword" ? 42 : weapon === "woodSword" ? 28 : tools.axe ? 25 : tools.woodAxe ? 16 : 10;
-        e.hp -= damage;
-        if (e.hp <= 0) {
-          enemies.splice(enemies.indexOf(e), 1);
-          if (e.type === "rabbit") inv.food += 1;
-          else if (e.type === "deer") inv.food += 3;
-          else inv.food += 1;
-          if (e.type === "wolf") inv.berries += 1;
-          prioritizePickupSlot("food");
-          if (e.type === "wolf") prioritizePickupSlot("berries");
-          show(e.type === "wolf" ? "Wolf defeated. You recovered supplies." : `You hunted a ${e.type || "creature"} and collected food.`);
-        } else {
-          show(e.type === "deer" || e.type === "rabbit" ? "You hit the animal!" : "You hit the wolf!");
-        }
-      } else {
-        show("You swing at empty air.");
-      }
-      updateUI();
+    function attack(targetPoint=null) {
+      if(attackCooldown>0)return false;
+      attackCooldown=.48;
+      const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=targetPoint||{x:cx+player.facing*90,y:cy},angle=Math.atan2(aim.y-cy,aim.x-cx);
+      addPlayerActionEffect("attack",aim);
+      const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=92&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
+      if(!hits.length)show("You swing at empty air.");
+      for(const h of hits){const e=h.e,weapon=selectedItem(),damage=weapon==="stoneSword"?42:weapon==="woodSword"?28:tools.axe?25:tools.woodAxe?16:10;e.hp-=damage;e.hitFlash=.18;if(e.hp<=0){enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");}
+      updateUI();return true;
     }
 
     function structureAtCell(col, row) {
@@ -2429,7 +2425,7 @@
       let id = 0;
       const blockTypes = ["woodBlock", "plank", "stoneBrickBlock"];
       const blockAt = (col, row) => structures.find(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && blockTypes.includes(st.type));
-      const backgroundAt = (col, row) => structures.some(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && st.layer === "background" && ["wall", "supportWall", "stoneBrickWall"].includes(st.type));
+      const backgroundAt = (col, row) => structures.some(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && st.layer === "background" && ["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(st.type));
       const doors = structures.filter(st => st.type === "door");
       for (const door of doors) {
         const dc = Math.round(door.x / TILE), dr = Math.round(door.cellY / TILE);
@@ -2594,7 +2590,7 @@
         structures.forEach(st => {
           if (st.type === "plankBlock") st.type = "plank";
           if (st.sourceItem === "plankBlock") st.sourceItem = "plank";
-          if (["wall", "supportWall", "stoneBrickWall"].includes(st.type)) st.layer = "background";
+          if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(st.type)) st.layer = "background";
           else if (st.type === "door") st.layer = "foreground";
           else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(st.type)) st.layer = "decoration";
         });
@@ -2789,6 +2785,8 @@
 
       let speed = 190;
       let moving = false;
+      const ladder=ladderNearActor(player),climbUp=!!(keys.w||keys.W||keys.KeyW||keys.ArrowUp),climbDown=!!(keys.s||keys.S||keys.KeyS||keys.ArrowDown);
+      const dropThrough=climbDown&&structures.some(st=>st.type==="trapdoor"&&Math.abs(st.x+TILE/2-(player.x+player.w/2))<18&&Math.abs(st.cellY-(player.y+player.h))<12);
 
       const leftHeld = !!(keys.a || keys.ArrowLeft || keys.KeyA);
       const rightHeld = !!(keys.d || keys.ArrowRight || keys.KeyD);
@@ -2822,7 +2820,8 @@
         player.stamina = Math.max(0, player.stamina - 4);
       }
 
-      player.vy += 1050 * dt;
+      if(ladder&&(climbUp||climbDown)){player.vy=climbUp?-145:145;player.ground=false;}else if(!ladder)player.vy+=1050*dt;
+      if(dropThrough){player.y+=3;player.vy=Math.max(110,player.vy);player.ground=false;}
       const previousX = player.x;
       const wantedX = Math.max(0, Math.min(WORLD_WIDTH - player.w, player.x + player.vx * dt));
       if (wantedX > previousX) {
@@ -2877,7 +2876,7 @@
         for (let col = Math.floor((player.x + 2) / TILE); col <= Math.floor((player.x + player.w - 2) / TILE); col++) {
           if (col < 0 || col >= WORLD_TILES) continue;
           for (let row = firstRow; row <= lastRow; row++) {
-            if (solidWorldCell(col, row) || structures.some(st => st.x === col * TILE && st.cellY === row * TILE && (st.type === "floor" || st.type === "plankFloor" || st.type === "stoneBrickFloor"))) {
+            if (solidWorldCell(col,row) || structures.some(st=>st.x===col*TILE&&st.cellY===row*TILE&&(["floor","plankFloor","stoneBrickFloor"].includes(st.type)||(st.type==="trapdoor"&&!dropThrough)))) {
               const top = row * TILE;
               if (landingTop === null || top < landingTop) landingTop = top;
               break;
@@ -2885,7 +2884,7 @@
           }
         }
         for (const st of structures) {
-          if (st.type !== "triangle") continue;
+          if (st.type !== "triangle" && st.type !== "stoneBrickTriangle") continue;
           const left = Math.max(player.x + 2, st.x), right = Math.min(player.x + player.w - 2, st.x + TILE);
           if (left > right) continue;
           for (const sampleX of [left, (left + right) / 2, right]) {
@@ -2918,7 +2917,7 @@
         }
       }
 
-      if (player.vy >= 0) {
+      if (player.vy >= 0 && !dropThrough) {
         const support = actorSupportTop(player);
         if (support !== null && support >= player.y + player.h - 2 && support <= player.y + player.h + 2) {
           player.y = support - player.h;
@@ -2993,6 +2992,7 @@
       });
 
       attackCooldown = Math.max(0, attackCooldown - dt);
+      for(let i=playerActionEffects.length-1;i>=0;i--){playerActionEffects[i].life+=dt;if(playerActionEffects[i].life>=playerActionEffects[i].duration)playerActionEffects.splice(i,1);}
       player.health = Math.max(0, Math.min(100, player.health));
 
       if (player.health <= 0) {
@@ -3428,7 +3428,7 @@
             ctx.fillStyle = "#f0d58b"; ctx.fillRect(s.hingeLeft ? x + 13 : x + 17, y - 20, 2, 3);
           }
         }
-        if (s.type === "floor") {
+        if (s.type === "floor" || s.type === "stoneBrickFloor") {
           ctx.fillStyle = "#79583a";
           ctx.fillRect(x, y - 32, 32, 8);
           ctx.fillStyle = "#9a714a";
@@ -3454,7 +3454,7 @@
           ctx.fillRect(x + 5, y - 28, 4, 1);
           ctx.fillRect(x + 22, y - 25, 4, 1);
         }
-        if (s.type === "roof") {
+        if (s.type === "roof" || s.type === "stoneBrickRoof") {
           ctx.fillStyle = "#68462d";
           ctx.fillRect(x - 5, y - 12, 42, 10);
           ctx.strokeStyle = "#3f2b1e";
@@ -3624,7 +3624,7 @@
             ctx.fillStyle = "#f0d58b"; ctx.fillRect(s.hingeLeft ? x + 13 : x + 17, y - 20, 2, 3);
           }
         }
-        if (s.type === "floor") {
+        if (s.type === "floor" || s.type === "stoneBrickFloor") {
           ctx.fillStyle = "#79583a";
           ctx.fillRect(x, y - 32, 32, 8);
           ctx.fillStyle = "#9a714a";
@@ -3650,7 +3650,7 @@
           ctx.fillRect(x + 5, y - 28, 4, 1);
           ctx.fillRect(x + 22, y - 25, 4, 1);
         }
-        if (s.type === "roof") {
+        if (s.type === "roof" || s.type === "stoneBrickRoof") {
           ctx.fillStyle = "#68462d";
           ctx.fillRect(x - 5, y - 12, 42, 10);
           ctx.strokeStyle = "#3f2b1e";
@@ -3853,6 +3853,7 @@
       ctx.fillStyle = "#3c3029";
       ctx.fillRect(px + 3, py + player.h - 7, 7, 7);
       ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
+      for(const fx of playerActionEffects){const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.35:.9),rad=fx.kind==="attack"?39:29,cx=px+player.w/2,cy=py+player.h/2;ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.rotate(ang+Math.PI/2);if(fx.kind==="attack"){ctx.strokeStyle="#f4e5b1";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,34,-1,1);ctx.stroke();ctx.fillStyle="#e8d9b2";ctx.fillRect(-2,-29,4,24);}else{ctx.strokeStyle=fx.kind==="mine"?"#b58a56":"#d6b77d";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(0,13);ctx.stroke();ctx.fillStyle=fx.kind==="mine"?"#aeb8bd":"#d4a36b";ctx.fillRect(-9,-19,18,7);}ctx.restore();}
 
       // Night lighting
       if (nightFactor() > 0.01) {
@@ -4029,13 +4030,13 @@
       return structures.some(st =>
         st.x === cellX &&
         st.cellY === cellY &&
-        ["wall", "supportWall", "stoneBrickWall"].includes(st.type) &&
+        ["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(st.type) &&
         ((st.layer || "background") === "background")
       );
     }
 
     function placementLayer(id) {
-      if (["wall", "supportWall", "stoneBrickWall"].includes(id)) return "background";
+      if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(id)) return "background";
       if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id)) return "decoration";
       return "foreground";
     }
@@ -4057,7 +4058,7 @@
         return false;
       }
       const cell = worldCell(point), layer = placementLayer(id);
-      const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
+      const blockItem = ["dirt","stone","wood","plank","triangle","stoneBrickTriangle"].includes(id);
       const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
       const occupied = placementCellOccupied(cell, layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
@@ -4073,7 +4074,8 @@
         show("That placement would exceed the building's support limit.");
         return false;
       }
-      structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, hingeLeft: id === "door" ? player.x + player.w / 2 > cell.x + TILE / 2 : false, rotation: id === "triangle" ? selectedBlockRotation : 0 });
+      structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, hingeLeft: id === "door" ? player.x + player.w / 2 > cell.x + TILE / 2 : false, rotation: (id === "triangle" || id === "stoneBrickTriangle") ? selectedBlockRotation : 0 });
+      addPlayerActionEffect("place",point);
       checkStructuralIntegrity();
       setItemCount(id, itemCount(id) - 1);
       if (itemCount(id) <= 0) hotbarSlots[activeHotbar] = null;
@@ -4089,7 +4091,7 @@
       const c = worldCell(point), layer = placementLayer(id);
       const occupied = placementCellOccupied(c, layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
-      const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
+      const blockItem = ["dirt","stone","wood","plank","triangle","stoneBrickTriangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
       return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point);
     }
@@ -4154,8 +4156,10 @@
         mouseAction.dragCells.push(c);
         mouseAction.lastCell = cellKey(c);
       } else {
-        miningTarget = getDigTarget(mouseWorld);
-        miningProgress = 0;
+        const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=Math.atan2(mouseWorld.y-cy,mouseWorld.x-cx);
+        const enemyInArc=enemies.some(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx),d=Math.atan2(Math.sin(aa-aim),Math.cos(aa-aim));return Math.hypot(dx,dy)<=92&&Math.abs(d)<=Math.PI*.62;});
+        if(enemyInArc){attack(mouseWorld);mouseAction.button=-1;return;}
+        miningTarget=getDigTarget(mouseWorld);miningProgress=0;
       }
     });
 
@@ -4265,7 +4269,7 @@
       }
       if ((e.key === "e" || e.key === "E") && !building && !isPlaceableItem(selectedItem())) interactFurniture();
       if (e.key === "r" || e.key === "R") {
-        if (selectedItem() === "triangle") {
+        if (selectedItem() === "triangle" || selectedItem() === "stoneBrickTriangle") {
           selectedBlockRotation = (selectedBlockRotation + 1) % 4;
           updateUI();
           show(`Triangle orientation: ${selectedBlockRotation * 90}°`);
