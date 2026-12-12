@@ -1855,8 +1855,11 @@
         const o = objects[i], x = o.x, y = o.y;
         let hit = false;
         if (o.type === "tree") {
-          const gh = Math.max(.38, Math.min(1.65, o.growth || 1));
-          hit = point.x >= x + 18 && point.x <= x + 46 && point.y >= y - 136 * gh && point.y <= y + 3;
+          // Match the full rendered canopy and trunk. drawTree scales its
+          // artwork by 1.9 * growth around the tree's ground position.
+          const gh = 1.9 * Math.max(.38, Math.min(1.65, o.growth || 1));
+          hit = point.x >= x - 27 * gh && point.x <= x + 60 * gh &&
+            point.y >= y - 143 * gh && point.y <= y + 2;
         } else if (o.type === "rock" || o.type === "ore") {
           hit = point.x >= x - 4 && point.x <= x + 40 && point.y >= y - 38 && point.y <= y + 5;
         } else {
@@ -3975,8 +3978,10 @@
           let bx = o.x - camera.x, by = o.y - camera.y - 36;
           ctx.strokeStyle = toolIsCorrect(o.type) ? "#ffe36b" : "#e45b5b";
           ctx.lineWidth = 2;
-          if (o.type === "tree") ctx.strokeRect(bx + 18, o.y - camera.y - 136, 28, 139);
-          else ctx.strokeRect(bx - 4, by, 44, 44);
+          if (o.type === "tree") {
+            const gh = 1.9 * Math.max(.38, Math.min(1.65, o.growth || 1));
+            ctx.strokeRect(bx - 27 * gh, o.y - camera.y - 143 * gh, 87 * gh, 143 * gh + 2);
+          } else ctx.strokeRect(bx - 4, by, 44, 44);
         } else if (withinReach) {
           ctx.strokeStyle = target ? "#ffe36b" : "rgba(255,255,255,.7)"; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, TILE, TILE);
         }
