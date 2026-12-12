@@ -1538,7 +1538,15 @@
         dw = 32;
         dx = x;
       } else if (["wall", "supportWall", "stoneWall"].includes(s.type)) {
-        dy = y - 32; dh = 32; dw = 32; dx = x;
+        ctx.save();
+        ctx.fillStyle = s.type === "wall" ? "#79502f" : s.type === "supportWall" ? "#d8bd8a" : "#737d83";
+        ctx.fillRect(x, y - 32, 32, 32);
+        ctx.strokeStyle = s.type === "wall" ? "#4d3423" : s.type === "supportWall" ? "#98774d" : "#3e484e";
+        ctx.lineWidth = 1; ctx.strokeRect(x + .5, y - 31.5, 31, 31);
+        ctx.strokeStyle = s.type === "wall" ? "#b18454" : s.type === "supportWall" ? "#a38458" : "#a5adb1";
+        ctx.lineWidth = 2;
+        for (let n = 1; n <= 2; n++) { ctx.beginPath(); ctx.moveTo(x + 1, y - 32 + n * 10); ctx.lineTo(x + 31, y - 32 + n * 10); ctx.stroke(); }
+        ctx.restore(); return true;
       } else if (["woodBlock", "stone", "dirt"].includes(s.type)) {
         dy = y - 32; dh = 32; dw = 32; dx = x;
       } else if (["roof", "stoneRoof"].includes(s.type)) {
@@ -2028,7 +2036,17 @@
           for (const st of falling) {
             const idx = structures.indexOf(st);
             if (idx >= 0) structures.splice(idx, 1);
-            spawnDrop(st.type === "triangle" ? "triangle" : st.type === "stone" ? "stone" : st.type === "plank" ? "plank" : "wood", st.x + 16, st.cellY + 12, 1);
+            spawnDrop(st.type === "triangle" ? "triangle" : st.type === "stone" ? "stone" : st.type === "plank" ? "plank" : st.type === "door" ? "door" : "wood", st.x + 16, st.cellY + 12, 1);
+            if (["wall", "supportWall", "stoneWall"].includes(st.type)) {
+              for (let j = structures.length - 1; j >= 0; j--) {
+                const attached = structures[j];
+                if (attached.x === st.x && attached.cellY === st.cellY && (attached.layer === "decoration" || attached.type === "door")) {
+                  structures.splice(j, 1);
+                  const item = attached.sourceItem || attached.type;
+                  if (itemNames[item]) spawnDrop(item, attached.x + 16, attached.cellY + 8, 1);
+                }
+              }
+            }
           }
           collapsed += falling.length;
         }
