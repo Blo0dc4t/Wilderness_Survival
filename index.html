@@ -1554,15 +1554,12 @@
       } else if (s.type === "door") {
         const leafX = s.hingeLeft ? x + 2 : x + 16;
         ctx.save();
-        ctx.fillStyle = "#4a3325"; ctx.fillRect(x, y - 64, 3, 64); ctx.fillRect(x + 29, y - 64, 3, 64);
-        ctx.strokeStyle = "#4a3325"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 1, y - 63); ctx.lineTo(x + 31, y - 63); ctx.stroke();
         if (s.open) {
           const openX = s.hingeLeft ? x + 2 : x + 15;
           ctx.fillStyle = "#5a3b27"; ctx.fillRect(openX, y - 61, 15, 58);
           ctx.strokeStyle = "#d9b16d"; ctx.lineWidth = 2; ctx.strokeRect(openX, y - 61, 15, 58);
         } else {
           ctx.fillStyle = "#754a2d"; ctx.fillRect(leafX, y - 61, 14, 58);
-          ctx.strokeStyle = "#593c27"; ctx.lineWidth = 2; ctx.strokeRect(leafX, y - 61, 14, 58);
           ctx.fillStyle = "#d9b16d"; ctx.fillRect(s.hingeLeft ? x + 12 : x + 18, y - 58, 2, 52);
           ctx.fillStyle = "#f0d58b"; ctx.fillRect(s.hingeLeft ? x + 13 : x + 17, y - 33, 2, 3);
         }
@@ -2010,7 +2007,7 @@
         }
       }
       const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
-      const supportCapacity = anchors.reduce((n, st) => n + ({ stoneBrickBlock: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneBrickWall: 60, floor: 24, plankFloor: 24, stoneBrickFloor: 48, stoneBrickRoof: 20, door: 20 }[st.type] || 20), 0);
+      const supportCapacity = anchors.reduce((n, st) => n + ({ stoneBrickBlock: 144, dirt: 24, woodBlock: 96, plank: 96, supportWall: 48, stoneBrickWall: 120, floor: 48, plankFloor: 48, stoneBrickFloor: 96, stoneBrickRoof: 72, door: 96 }[st.type] || 20), 0);
       return anchors.length > 0 && totalWeight > supportCapacity;
     }
 
@@ -2040,7 +2037,7 @@
           }
         }
         const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
-        const supportCapacity = anchors.reduce((n, st) => n + ({ stoneBrickBlock: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneBrickWall: 60, floor: 24, plankFloor: 24, stoneBrickFloor: 48, stoneBrickRoof: 20, door: 20 }[st.type] || 20), 0);
+        const supportCapacity = anchors.reduce((n, st) => n + ({ stoneBrickBlock: 144, dirt: 24, woodBlock: 96, plank: 96, supportWall: 48, stoneBrickWall: 120, floor: 48, plankFloor: 48, stoneBrickFloor: 96, stoneBrickRoof: 72, door: 96 }[st.type] || 20), 0);
         const unsupported = worldSettings.structuralCollapse && anchors.length === 0;
         const overloaded = worldSettings.weightLimits && anchors.length > 0 && totalWeight > supportCapacity;
         if (unsupported || overloaded) {
@@ -4011,6 +4008,16 @@
       return "foreground";
     }
 
+    function placementCellOccupied(cell, layer) {
+      return structures.some(st => {
+        if (st.x !== cell.x || st.cellY !== cell.y) return false;
+        const existingLayer = st.layer || "foreground";
+        return layer === "background"
+          ? existingLayer === "background"
+          : existingLayer !== "background";
+      });
+    }
+
     function placeSelectedAt(point) {
       const id = selectedItem();
       if (!isPlaceableItem(id) || itemCount(id) <= 0) {
@@ -4020,7 +4027,7 @@
       const cell = worldCell(point), layer = placementLayer(id);
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
-      const occupied = structures.some(st => st.x === cell.x && st.cellY === cell.y && (st.layer || "foreground") === layer);
+      const occupied = placementCellOccupied(cell, layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
       if (occupied || doorUpperOccupied) {
         show("That space is already occupied.");
@@ -4048,7 +4055,7 @@
       const id = selectedItem();
       if (!isPlaceableItem(id) || itemCount(id) <= 0) return false;
       const c = worldCell(point), layer = placementLayer(id);
-      const occupied = structures.some(st => st.x === c.x && st.cellY === c.y && (st.layer || "foreground") === layer);
+      const occupied = placementCellOccupied(c, layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
