@@ -4002,7 +4002,7 @@
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
       const occupied = structures.some(st => st.x === cell.x && st.cellY === cell.y && (st.layer || "foreground") === layer);
-      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE) || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
+      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
       if (occupied || doorUpperOccupied) {
         show("That space is already occupied.");
         return false;
@@ -4010,10 +4010,6 @@
       if (blockItem && solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE))) {
         show("You can only place a block into an empty space.");
         return false;
-      }
-      const hasBackgroundWall = hasBackgroundWallAt(cell.x, cell.y);
-      if (["stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id) && !hasBackgroundWall) {
-        show("Place a background wall behind this item first."); return false;
       }
       if (placementWouldOverload(point)) {
         show("That placement would exceed the building's support limit.");
@@ -4034,12 +4030,10 @@
       if (!isPlaceableItem(id) || itemCount(id) <= 0) return false;
       const c = worldCell(point), layer = placementLayer(id);
       const occupied = structures.some(st => st.x === c.x && st.cellY === c.y && (st.layer || "foreground") === layer);
-      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE) || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
+      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
-      const hasBackgroundWall = hasBackgroundWallAt(c.x, c.y);
-      const needsBackground = ["stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id);
-      return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point) && (!needsBackground || hasBackgroundWall);
+      return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point);
     }
 
     function cellKey(c) {
