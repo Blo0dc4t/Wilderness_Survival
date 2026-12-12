@@ -409,12 +409,8 @@
     }
 
     .slot .slot-icon svg,
-    .recipe .recipe-icon svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-      overflow: visible;
-    }
+    .recipe .recipe-icon svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .slot .slot-icon.plank-icon svg { transform: scale(.78); }
 
     .recipe .recipe-icon svg {
       width: 29px;
@@ -1011,6 +1007,15 @@
     let gameStarted = false, building = false;
     let selectedBuild = 0, selectedBlockRotation = 0;
     let day = 1, time = 480;
+    let sleeping = false, sleepWakeDay = 0;
+    function nightFactor() {
+      const t = ((time % 1440) + 1440) % 1440;
+      const smooth = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      if (t >= 1200 || t < 300) return 1;
+      if (t >= 1080 && t < 1200) return smooth((t - 1080) / 120);
+      if (t >= 300 && t < 420) return 1 - smooth((t - 300) / 120);
+      return 0;
+    }
     let lastTime = 0, attackCooldown = 0;
     let messageTimer = 0, dead = false;
     let regenTimer = 0;
@@ -1039,7 +1044,7 @@
       { name: "Rough wood wall", cost: { wood: 1 }, structure: "wall", layer: "background" },
       { name: "Rough wood floor", cost: { wood: 1 }, structure: "floor" },
       { name: "Carpentry bench", cost: { wood: 5, stone: 1 }, structure: "bench" },
-      { name: "Wooden planks (2)", cost: { wood: 1 }, output: "plank", amount: 2, bench: true },
+      { name: "Wooden planks (1)", cost: { wood: 1 }, output: "plank", amount: 1, bench: true },
       { name: "Wooden plank wall", cost: { plank: 1 }, structure: "supportWall", bench: true },
       { name: "Wooden triangular block", cost: { plank: 1 }, structure: "triangle", bench: true },
       { name: "Wooden plank floor", cost: { plank: 1 }, structure: "plankFloor", bench: true },
@@ -1108,11 +1113,10 @@
     }
     function solidStructureAtCell(col, row) {
       const x = col * TILE, y = row * TILE;
-      return structures.some(st =>
-        st.x === x &&
-        st.cellY === y &&
-        (["dirt", "stone", "woodBlock", "plank", "triangle"].includes(st.type) || (st.type === "door" && !st.open))
-      );
+      return structures.some(st => {
+        if (st.type === "door") return !st.open && st.x === x && (st.cellY === y || st.cellY === y + TILE);
+        return st.x === x && st.cellY === y && ["dirt", "stone", "woodBlock", "plank", "triangle"].includes(st.type);
+      });
     }
     function solidWorldCell(col, row) {
       if (col < 0 || col >= WORLD_TILES || row < 0) return false;
@@ -1533,16 +1537,24 @@
         dh = 32;
         dw = 32;
         dx = x;
-      } else if (["wall", "supportWall", "stoneWall", "woodBlock", "stone", "dirt", "roof", "stoneRoof"].includes(s.type)) {
-        dy = y - 38;
-        dh = 38;
-        dw = 42;
-        dx = x - 5;
+      } else if (["wall", "supportWall", "stoneWall"].includes(s.type)) {
+        dy = y - 32; dh = 32; dw = 32; dx = x;
+      } else if (["woodBlock", "stone", "dirt"].includes(s.type)) {
+        dy = y - 32; dh = 32; dw = 32; dx = x;
+      } else if (["roof", "stoneRoof"].includes(s.type)) {
+        dy = y - 32; dh = 32; dw = 32; dx = x;
       } else if (s.type === "door") {
-        dy = y - 42;
-        dh = 42;
-        dw = 36;
-        dx = x - 2;
+        ctx.save(); ctx.fillStyle = "#4a3325"; ctx.fillRect(x, y - 64, 32, 64);
+        ctx.fillStyle = "#9a683e"; ctx.fillRect(x + 2, y - 62, 28, 60);
+        if (s.open) {
+          ctx.fillStyle = "#5a3b27"; ctx.fillRect(x + 3, y - 61, 25, 58);
+          ctx.strokeStyle = "#d9b16d"; ctx.lineWidth = 2; ctx.strokeRect(x + 3, y - 61, 25, 58);
+          ctx.fillStyle = "#e6c27a"; ctx.fillRect(x + 23, y - 33, 3, 3);
+        } else {
+          ctx.fillStyle = "#593c27"; ctx.fillRect(x + 23, y - 61, 7, 58);
+          ctx.fillStyle = "#d9b16d"; ctx.fillRect(x + 24, y - 58, 2, 52);
+        }
+        ctx.restore(); return true;
       } else if (s.type === "bench" || s.type === "stoneBench") {
         dy = y - 46;
         dh = 46;
@@ -1923,10 +1935,20 @@
 
     function spawnDrop(item, x, y, count = 1) {
       for (let i = 0; i < count; i++) {
+        let dropX = x + (Math.random() - .5) * 18, dropY = y - 8;
+        if (solidWorldAt(dropX, dropY)) {
+          for (let ring = 1; ring <= 3 && solidWorldAt(dropX, dropY); ring++) {
+            for (const [ox, oy] of [[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]]) {
+              const nx = Math.floor(x / TILE) * TILE + TILE / 2 + ox * TILE * ring;
+              const ny = Math.floor(y / TILE) * TILE + TILE / 2 + oy * TILE * ring;
+              if (!solidWorldAt(nx, ny)) { dropX = nx; dropY = ny; break; }
+            }
+          }
+        }
         groundDrops.push({
           item,
-          x: x + (Math.random() - .5) * 18,
-          y: y - 8,
+          x: dropX,
+          y: dropY,
           vx: (Math.random() - .5) * 55,
           vy: -70 - Math.random() * 45
         });
@@ -2038,6 +2060,16 @@
       } else if (target.kind === "structure") {
         const structureIndex = structures.indexOf(obj);
         if (structureIndex >= 0) structures.splice(structureIndex, 1);
+        if (["wall", "supportWall", "stoneWall"].includes(type)) {
+          for (let i = structures.length - 1; i >= 0; i--) {
+            const dependent = structures[i];
+            if (dependent.x === obj.x && dependent.cellY === obj.cellY && dependent.layer === "decoration") {
+              const item = dependent.sourceItem || dependent.type; structures.splice(i, 1);
+              if (itemNames[item]) spawnDrop(item, dependent.x + 16, dependent.cellY + 8, 1);
+            }
+          }
+        }
+        checkStructuralIntegrity();
       }
       const drop = (item, count = 1, x = dropOriginX, y = dropOriginY) => spawnDrop(item, x, y, count);
       if (type === "tree") {
@@ -2378,10 +2410,12 @@
                 }
               }
               const backgroundCount = interior.filter(v => backgroundAt(v.x, v.y)).length, total = interior.length, bgRatio = total ? backgroundCount / total : 0;
-              if (backgroundCount < Math.max(2, Math.ceil(total * .25))) continue;
+              const furnitureTypes = ["bed", "chair", "table", "fire", "torch", "plant", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench"];
+              const furniture = interior.filter(v => v.s && furnitureTypes.includes(v.s.type)).map(v => v.s);
+              if (furniture.some(st => !backgroundAt(Math.round(st.x / TILE), Math.round(st.cellY / TILE)))) continue;
               const px = Math.floor((player.x + player.w / 2) / TILE), py = Math.floor((player.y + player.h / 2) / TILE);
               const contains = px > left && px < right && py > top && py < bottom;
-              const furniture = interior.filter(v => v.s && ["bed", "chair", "table", "fire", "torch", "plant", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench"].includes(v.s.type)).map(v => v.s);
+              const furniture = interior.filter(v => v.s && furnitureTypes.includes(v.s.type)).map(v => v.s);
               const structural = 22 + Math.min(8, bgRatio * 8), space = Math.max(0, 15 - Math.max(0, total - 48) * .6);
               const furnitureScore = Math.min(30, furniture.reduce((n, v) => n + ({ bed: 8, chair: 4, table: 5, fire: 7, torch: 5, plant: 4, chest: 2, largeChest: 3, reinforcedChest: 3, bench: 2, stoneBench: 2 }[v.type] || 0), 0));
               const lighting = furniture.some(v => v.type === "fire" || v.type === "torch") ? 15 : 0;
@@ -2486,13 +2520,13 @@
       if (!gameStarted) return;
       try {
         const data = {
-          version: 6, seed, terrain, objects, structures, enemies, groundDrops,
+          version: 7, seed, terrain, objects, structures, enemies, groundDrops,
           terrainBlocks: [...terrainBlocks], minedTerrain: [...minedTerrain],
           player, inv, tools, day, time,
           craftedCounts: Object.fromEntries(Object.entries(craftedCounts).filter(([id]) => id !== "benchUnlocked" && itemNames[id])),
           bagSlots, hotbarSlots, activeHotbar, worldSettings
         };
-        localStorage.setItem('wildernessSaveV6', JSON.stringify(data));
+        localStorage.setItem('wildernessSaveV7', JSON.stringify(data));
       } catch (e) {
         console.warn('Save failed', e);
       }
@@ -2500,10 +2534,10 @@
 
     function loadWorld() {
       try {
-        const raw = localStorage.getItem('wildernessSaveV6') || localStorage.getItem('wildernessSaveV5') || localStorage.getItem('wildernessSaveV4') || localStorage.getItem('wildernessSaveV3') || localStorage.getItem('wildernessSaveV2');
+        const raw = localStorage.getItem('wildernessSaveV7') || localStorage.getItem('wildernessSaveV6') || localStorage.getItem('wildernessSaveV5') || localStorage.getItem('wildernessSaveV4') || localStorage.getItem('wildernessSaveV3') || localStorage.getItem('wildernessSaveV2');
         if (!raw) return false;
         const d = JSON.parse(raw);
-        if (![2, 3, 4, 5, 6].includes(d.version) || !Array.isArray(d.terrain) || d.terrain.length !== WORLD_TILES) return false;
+        if (![2, 3, 4, 5, 6, 7].includes(d.version) || !Array.isArray(d.terrain) || d.terrain.length !== WORLD_TILES) return false;
         seed = d.seed;
         terrain = d.terrain;
         objects = d.objects || [];
@@ -2565,9 +2599,9 @@
         }
       } else if (near.type === 'bed') {
         if (currentHouse()) {
-          player.health = Math.min(100, player.health + 18);
-          player.stamina = 100;
-          show('You rest in your bed. Health and stamina restored.');
+          sleeping = true; sleepWakeDay = day + (time >= 360 ? 1 : 0); player.vx = 0; player.vy = 0;
+          player.health = Math.min(100, player.health + 18); player.stamina = 100;
+          show("You fall asleep. Time will fast-forward until morning.");
         } else {
           show('The bed is not inside a recognised home.');
         }
@@ -2591,8 +2625,20 @@
 
     function update(dt) {
       if (!gameStarted || dead) return;
+      if (sleeping) {
+        time += dt * 240;
+        while (time >= 1440) { time -= 1440; day++; }
+        player.hunger = Math.max(0, player.hunger - dt * 2.4);
+        if (player.hunger <= 0) player.health = Math.max(0, player.health - dt * 2);
+        for (const e of enemies) { e.x += (e.vx || 0) * dt * 8; e.x = Math.max(0, Math.min(WORLD_WIDTH - (e.w || 24), e.x)); }
+        if (day > sleepWakeDay || (day === sleepWakeDay && time >= 360)) {
+          sleeping = false; player.health = Math.min(100, player.health + 18); player.stamina = 100;
+          show("You wake at dawn, rested and ready for the day."); saveWorld();
+        }
+        updateHUD(); return;
+      }
       for (const st of structures.filter(s => s.type === "door")) {
-        const near = Math.abs((st.x + 16) - (player.x + player.w / 2)) < 31 && Math.abs((st.cellY + 16) - (player.y + player.h / 2)) < 48;
+        const near = Math.abs((st.x + 16) - (player.x + player.w / 2)) < 31 && Math.abs(st.cellY - (player.y + player.h / 2)) < 72;
         st.open = near;
       }
       housingScanTimer -= dt;
@@ -2604,6 +2650,14 @@
       for (let i = groundDrops.length - 1; i >= 0; i--) {
         const d = groundDrops[i], cx = player.x + player.w / 2, cy = player.y + player.h / 2, dx = cx - d.x, dy = cy - d.y, dist = Math.hypot(dx, dy);
         const radius = 6;
+        if (solidWorldAt(d.x, d.y)) {
+          let freed = false;
+          for (let ring = 1; ring <= 3 && !freed; ring++) for (const [ox, oy] of [[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]]) {
+            const nx = Math.floor(d.x / TILE) * TILE + TILE / 2 + ox * TILE * ring;
+            const ny = Math.floor(d.y / TILE) * TILE + TILE / 2 + oy * TILE * ring;
+            if (!solidWorldAt(nx, ny)) { d.x = nx; d.y = ny; d.vx = 0; d.vy = 0; freed = true; break; }
+          }
+        }
         const grounded = solidWorldAt(d.x - radius * .65, d.y + radius + 1) || solidWorldAt(d.x + radius * .65, d.y + radius + 1);
         if (dist < 260 && dist > 0) {
           const strength = 1 - dist / 260;
@@ -2846,7 +2900,7 @@
         update.lastWildlifeReplenish = performance.now();
       }
 
-      let night = time > 1100 || time < 350;
+      let night = nightFactor() > .55;
       enemies.forEach(e => {
         const type = e.type || "wolf", dist = player.x - e.x, absolute = Math.abs(dist);
         if (type === "rabbit" || type === "deer") {
@@ -3153,13 +3207,16 @@
 
     function draw() {
       ctx.clearRect(0, 0, W, H);
-      let night = time > 1100 || time < 350;
-      let sky = night ? "#111e36" : "#85b8d1";
+      let night = nightFactor() > .55;
+      const nf = nightFactor(), daylight = 1 - nf;
+      const channel = (day, dark) => Math.round(day * daylight + dark * nf);
+      let sky = `rgb(${channel(133,17)},${channel(184,30)},${channel(209,54)})`;
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
       // Sky
-      if (night) {
+      if (nightFactor() > 0.01) {
+        ctx.save(); ctx.globalAlpha = nightFactor();
         ctx.fillStyle = "#fff";
         for (let i = 0; i < 80; i++) {
           let x = (i * 197) % W, y = (i * 83) % Math.max(1, H * .6);
@@ -3168,12 +3225,13 @@
         ctx.fillStyle = "#eee6c0";
         ctx.beginPath();
         ctx.arc(W * .78, H * .17, 22, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fill(); ctx.restore();
       } else {
+        ctx.save(); ctx.globalAlpha = daylight;
         ctx.fillStyle = "#ffdf83";
         ctx.beginPath();
         ctx.arc(W * .8, H * .15, 29, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fill(); ctx.restore();
       }
 
       // Mountains
@@ -3734,7 +3792,7 @@
       ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
 
       // Night lighting
-      if (night) {
+      if (nightFactor() > 0.01) {
           // Clear the separate lighting canvas.
           lightCtx.clearRect(0, 0, W, H);
 
@@ -3742,7 +3800,7 @@
 
           // Apply darkness to the separate canvas.
           lightCtx.globalCompositeOperation = "source-over";
-          lightCtx.fillStyle = "rgba(3, 8, 23, 0.72)";
+          lightCtx.fillStyle = `rgba(3, 8, 23, ${0.72 * nightFactor()})`;
           lightCtx.fillRect(0, 0, W, H);
 
           // Remove darkness wherever a light source exists.
@@ -3822,17 +3880,16 @@
       const hoverPoint = { x: mouseAction.screenX + camera.x, y: mouseAction.screenY + camera.y };
       if (gameStarted && document.getElementById("inventory").classList.contains("hidden")) {
         const target = getDigTarget(hoverPoint), cell = worldCell(hoverPoint), sx = cell.x - camera.x, sy = cell.y - camera.y;
-        if (target && target.kind === "object") {
+        const withinReach = canReach(hoverPoint);
+        if (withinReach && target && target.kind === "object") {
           const o = target.ref;
           let bx = o.x - camera.x, by = o.y - camera.y - 36;
           ctx.strokeStyle = toolIsCorrect(o.type) ? "#ffe36b" : "#e45b5b";
           ctx.lineWidth = 2;
           if (o.type === "tree") ctx.strokeRect(bx + 18, o.y - camera.y - 136, 28, 139);
           else ctx.strokeRect(bx - 4, by, 44, 44);
-        } else {
-          ctx.strokeStyle = target ? "#ffe36b" : "rgba(255,255,255,.7)";
-          ctx.lineWidth = 2;
-          ctx.strokeRect(sx, sy, TILE, TILE);
+        } else if (withinReach) {
+          ctx.strokeStyle = target ? "#ffe36b" : "rgba(255,255,255,.7)"; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, TILE, TILE);
         }
         if (mouseAction.button !== 2 && isPlaceableItem(selectedItem()) && itemCount(selectedItem()) > 0) {
           const valid = placementValid({ x: cell.x + TILE / 2, y: cell.y + TILE / 2 });
@@ -3919,13 +3976,18 @@
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const worldType = id === "wood" ? "woodBlock" : id;
       const occupied = structures.some(st => st.x === cell.x && st.cellY === cell.y && (st.layer || "foreground") === layer);
-      if (occupied) {
+      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE) || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
+      if (occupied || doorUpperOccupied) {
         show("That space is already occupied.");
         return false;
       }
       if (blockItem && solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE))) {
         show("You can only place a block into an empty space.");
         return false;
+      }
+      const hasBackgroundWall = structures.some(st => st.x === cell.x && st.cellY === cell.y && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
+      if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id) && !hasBackgroundWall) {
+        show("Place a background wall behind this item first."); return false;
       }
       if (placementWouldOverload(point)) {
         show("That placement would exceed the building's support limit.");
@@ -3946,9 +4008,12 @@
       if (!isPlaceableItem(id) || itemCount(id) <= 0) return false;
       const c = worldCell(point), layer = placementLayer(id);
       const occupied = structures.some(st => st.x === c.x && st.cellY === c.y && (st.layer || "foreground") === layer);
+      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE) || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
-      return !occupied && empty && canReach(point) && !placementWouldOverload(point);
+      const hasBackgroundWall = structures.some(st => st.x === c.x && st.cellY === c.y && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
+      const needsBackground = ["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id);
+      return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point) && (!needsBackground || hasBackgroundWall);
     }
 
     function cellKey(c) {
@@ -4020,8 +4085,10 @@
       if (e.button !== mouseAction.button) return;
       if (e.button === 2 && gameStarted && !dead && document.getElementById("inventory").classList.contains("hidden")) {
         const point = { x: mouseAction.screenX + camera.x, y: mouseAction.screenY + camera.y };
-        if (!openWorkbenchAt(point)) {
-          const active = selectedItem();
+        const active = selectedItem();
+        if (!(isPlaceableItem(active) && itemCount(active) > 0) && !building && openWorkbenchAt(point)) {
+          // Workstation interaction takes priority only outside building mode.
+        } else {
           if (isPlaceableItem(active)) {
             const cells = mouseAction.dragCells.slice();
             for (const c of cells) {
@@ -4118,7 +4185,7 @@
         housingOverlay = !housingOverlay;
         show(`House boundary overlay ${housingOverlay ? "on" : "off"}.`);
       }
-      if (e.key === "e" || e.key === "E") interactFurniture();
+      if ((e.key === "e" || e.key === "E") && !building && !isPlaceableItem(selectedItem())) interactFurniture();
       if (e.key === "r" || e.key === "R") {
         if (selectedItem() === "triangle") {
           selectedBlockRotation = (selectedBlockRotation + 1) % 4;
@@ -4145,7 +4212,7 @@
     toggleInventory(false);
     toggleHousing(false);
     document.getElementById("chestPanel").classList.add("hidden");
-    document.getElementById("continueButton").style.display = (localStorage.getItem("wildernessSaveV6") || localStorage.getItem("wildernessSaveV5") || localStorage.getItem("wildernessSaveV4") || localStorage.getItem("wildernessSaveV3") || localStorage.getItem("wildernessSaveV2")) ? "inline-block" : "none";
+    document.getElementById("continueButton").style.display = (localStorage.getItem("wildernessSaveV7") || localStorage.getItem("wildernessSaveV6") || localStorage.getItem("wildernessSaveV5") || localStorage.getItem("wildernessSaveV4") || localStorage.getItem("wildernessSaveV3") || localStorage.getItem("wildernessSaveV2")) ? "inline-block" : "none";
     window.addEventListener("beforeunload", saveWorld);
     updateUI();
     requestAnimationFrame(loop);
