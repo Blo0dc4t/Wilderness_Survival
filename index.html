@@ -2120,7 +2120,7 @@
       } else if (target.kind === "structure") {
         const structureIndex = structures.indexOf(obj);
         if (structureIndex >= 0) structures.splice(structureIndex, 1);
-        if (["wall", "supportWall", "stoneBrickWall"].includes(type)) {
+        if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(type)) {
           for (let i = structures.length - 1; i >= 0; i--) {
             const dependent = structures[i];
             if (dependent.x === obj.x && dependent.cellY === obj.cellY && dependent.layer === "decoration") {
