@@ -3927,6 +3927,10 @@
         show("You can only place a block into an empty space.");
         return false;
       }
+      if (placementWouldOverload(point)) {
+        show("That placement would exceed the building's support limit.");
+        return false;
+      }
       structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, rotation: id === "triangle" ? selectedBlockRotation : 0 });
       checkStructuralIntegrity();
       setItemCount(id, itemCount(id) - 1);
