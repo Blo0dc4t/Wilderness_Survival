@@ -2050,7 +2050,7 @@
           for (const st of falling) {
             const idx = structures.indexOf(st);
             if (idx >= 0) structures.splice(idx, 1);
-            spawnDrop(st.type === "triangle" ? "triangle" : st.type === "stone" ? "stone" : st.type === "plank" ? "plank" : st.type === "door" ? "door" : "wood", st.x + 16, st.cellY + 12, 1);
+            spawnDrop(st.sourceItem || st.type, st.x + 16, st.cellY + 12, 1);
             if (["wall", "supportWall", "stoneBrickWall"].includes(st.type)) {
               for (let j = structures.length - 1; j >= 0; j--) {
                 const attached = structures[j];
@@ -3285,11 +3285,11 @@
       let end = Math.min(WORLD_TILES, Math.ceil((camera.x + W) / TILE) + 1);
 
       for (let x = start; x < end; x++) {
-        const surfaceRow = terrain[x], surfaceY = surfaceRow * TILE - camera.y;
+        const surfaceRow = terrain[x], sx = Math.floor(sx), sxNext = Math.floor((x + 1) * TILE - camera.x), surfaceY = Math.floor(surfaceRow * TILE - camera.y);
         for (let row = surfaceRow; row < Math.ceil((camera.y + H) / TILE) + 1; row++) {
           const key = x + ":" + row;
           if (minedTerrain.has(key)) continue;
-          const depth = row - surfaceRow, gy = row * TILE - camera.y;
+          const depth = row - surfaceRow, gy = Math.floor(row * TILE - camera.y), gyNext = Math.floor((row + 1) * TILE - camera.y);
           let block = terrainBlocks.get(key);
           const strata = noise2D(x * .075, row * .11);
           const type = block?.type || ((depth > 4 + (strata - .5) * 3) ? "stone" : "dirt");
