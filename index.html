@@ -1990,9 +1990,17 @@
       const candidate = { x: cell.x, cellY: cell.y, type: worldType, layer: placementLayer(id) };
       if (!structuralType(candidate)) return false;
       const pieces = structures.filter(structuralType).concat(candidate);
-      const byCell = new Map(pieces.map(st => [Math.round(st.x / TILE) + ":" + Math.round(st.cellY / TILE), st]));
+      const structuralKey = st => Math.round(st.x / TILE) + ":" + Math.round(st.cellY / TILE);
+      const byCell = new Map();
+      for (const st of pieces) {
+        const col = Math.round(st.x / TILE), row = Math.round(st.cellY / TILE);
+        byCell.set(col + ":" + row, st);
+        // A door is two cells tall. Let structures touching its upper half
+        // connect to the same structural support node as its lower half.
+        if (st.type === "door") byCell.set(col + ":" + (row - 1), st);
+      }
       const component = [], queue = [candidate], visited = new Set();
-      const candidateKey = Math.round(candidate.x / TILE) + ":" + Math.round(candidate.cellY / TILE);
+      const candidateKey = structuralKey(candidate);
       visited.add(candidateKey);
       const anchors = [];
       while (queue.length) {
@@ -2002,8 +2010,11 @@
         const grounded = row + 1 >= terrain[Math.max(0, Math.min(WORLD_TILES - 1, col))] || (!below && terrainSolidAt(st.x + 16, st.cellY + 33));
         if (grounded) anchors.push(st);
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const key = (col + dx) + ":" + (row + dy), next = byCell.get(key);
-          if (next && !visited.has(key)) { visited.add(key); queue.push(next); }
+          const next = byCell.get((col + dx) + ":" + (row + dy));
+          if (next) {
+            const key = structuralKey(next);
+            if (!visited.has(key)) { visited.add(key); queue.push(next); }
+          }
         }
       }
       const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
@@ -2014,11 +2025,18 @@
     function checkStructuralIntegrity() {
       if (!worldSettings.structuralCollapse && !worldSettings.weightLimits) return;
       const pieces = structures.filter(structuralType);
-      const byCell = new Map(pieces.map(st => [`${Math.round(st.x / TILE)}:${Math.round(st.cellY / TILE)}`, st]));
+      const structuralKey = st => `${Math.round(st.x / TILE)}:${Math.round(st.cellY / TILE)}`;
+      const byCell = new Map();
+      for (const st of pieces) {
+        const col = Math.round(st.x / TILE), row = Math.round(st.cellY / TILE);
+        byCell.set(`${col}:${row}`, st);
+        // Doors occupy both their base cell and the cell immediately above.
+        if (st.type === "door") byCell.set(`${col}:${row - 1}`, st);
+      }
       const visited = new Set();
       let collapsed = 0;
       for (const first of pieces) {
-        const firstKey = `${Math.round(first.x / TILE)}:${Math.round(first.cellY / TILE)}`;
+        const firstKey = structuralKey(first);
         if (visited.has(firstKey)) continue;
         const component = [], queue = [first], anchors = [];
         visited.add(firstKey);
@@ -2029,10 +2047,13 @@
           const grounded = row + 1 >= terrain[Math.max(0, Math.min(WORLD_TILES - 1, col))] || (!below && terrainSolidAt(st.x + 16, st.cellY + 33));
           if (grounded) anchors.push(st);
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const key = `${col + dx}:${row + dy}`, next = byCell.get(key);
-            if (next && !visited.has(key)) {
-              visited.add(key);
-              queue.push(next);
+            const next = byCell.get(`${col + dx}:${row + dy}`);
+            if (next) {
+              const key = structuralKey(next);
+              if (!visited.has(key)) {
+                visited.add(key);
+                queue.push(next);
+              }
             }
           }
         }
