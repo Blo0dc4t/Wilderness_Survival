@@ -3267,16 +3267,18 @@
             ctx.fillStyle = "#858d92";
             ctx.fillRect(x * TILE - camera.x + 5, gy + 7, 5, 4);
             ctx.fillRect(x * TILE - camera.x + 20, gy + 21, 7, 4);
-            ctx.strokeStyle = "#4d555b";
-            ctx.strokeRect(x * TILE - camera.x, gy, TILE, TILE);
+            if (Math.hypot((x * TILE + TILE / 2 - (player.x + player.w / 2)) / 170, (row * TILE + TILE / 2 - (player.y + player.h / 2)) / 145) <= 1) {
+              ctx.strokeStyle = "#4d555b"; ctx.strokeRect(x * TILE - camera.x, gy, TILE, TILE);
+            }
           } else {
             ctx.fillStyle = "#79583a";
             ctx.fillRect(x * TILE - camera.x, gy, TILE, TILE);
             ctx.fillStyle = "#8d6948";
             ctx.fillRect(x * TILE - camera.x + 5, gy + 8, 4, 3);
             ctx.fillRect(x * TILE - camera.x + 21, gy + 22, 5, 3);
-            ctx.strokeStyle = "#62462f";
-            ctx.strokeRect(x * TILE - camera.x, gy, TILE, TILE);
+            if (Math.hypot((x * TILE + TILE / 2 - (player.x + player.w / 2)) / 170, (row * TILE + TILE / 2 - (player.y + player.h / 2)) / 145) <= 1) {
+              ctx.strokeStyle = "#62462f"; ctx.strokeRect(x * TILE - camera.x, gy, TILE, TILE);
+            }
           }
         }
         if (!minedTerrain.has(x + ":" + surfaceRow)) {
