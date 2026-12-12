@@ -1144,20 +1144,21 @@
       const cx=actor.x+actor.w/2,cy=actor.y+actor.h/2;
       return structures.find(st=>st.type==="ladder"&&Math.abs(st.x+TILE/2-cx)<22&&cy>=st.cellY-TILE&&cy<=st.cellY+TILE*2);
     }
-    function actorOverlapsSolid(x, y, w, h) {
-      const left = Math.floor((x + 1) / TILE), right = Math.floor((x + w - 1) / TILE);
-      const top = Math.floor((y + 1) / TILE), bottom = Math.floor((y + h - 1) / TILE);
-      for(let sy=y+2;sy<y+h-1;sy+=4)for(let sx=x+2;sx<x+w-1;sx+=4){
-        if(solidWorldCell(Math.floor(sx/TILE),Math.floor(sy/TILE))||triangleSolidAt(sx,sy))return true;
+    function triangleSolidAt(worldX,worldY){
+      for(const st of structures){if(st.type!=="triangle"&&st.type!=="stoneBrickTriangle")continue;const lx=worldX-st.x,ly=worldY-st.cellY;if(lx<0||ly<0||lx>=TILE||ly>=TILE)continue;const r=((st.rotation||0)%4+4)%4;const u=r===0?lx:r===1?TILE-ly:r===2?TILE-lx:ly;const v=r===0?ly:r===1?lx:r===2?TILE-ly:TILE-lx;if(u+v>=TILE)return true;}return false;
+    }
+    function triangleSurfaceAt(st,worldX){const lx=Math.max(0,Math.min(TILE,worldX-st.x)),r=((st.rotation||0)%4+4)%4;if(r===0)return st.cellY+TILE-lx;if(r===2)return st.cellY+lx;return null;}
+    function actorOverlapsSolid(x,y,w,h){
+      // Sample the actor footprint against opaque block pixels, including rotated triangle masks.
+      for(let sy=y+1;sy<y+h-1;sy+=2)for(let sx=x+1;sx<x+w-1;sx+=2){
+        const col=Math.floor(sx/TILE),row=Math.floor(sy/TILE);
+        if(solidWorldCell(col,row)&&!triangleSolidAt(sx,sy)){
+          const platform=structures.some(st=>st.x===col*TILE&&st.cellY===row*TILE&&["floor","plankFloor","stoneBrickFloor","trapdoor","ladder"].includes(st.type));
+          if(!platform)return true;
+        }
+        if(triangleSolidAt(sx,sy))return true;
       }
       return false;
-    }
-    function triangleSurfaceAt(st, worldX) {
-      const rotation=((st.rotation||0)%4+4)%4;if(rotation===1||rotation===3)return null;
-      const lx=Math.max(0,Math.min(TILE,worldX-st.x));return st.cellY+(rotation===0?TILE-lx:lx);
-    }
-    function triangleSolidAt(worldX,worldY) {
-      for(const st of structures){if(st.type!=="triangle"&&st.type!=="stoneBrickTriangle")continue;const lx=worldX-st.x,ly=worldY-st.cellY;if(lx<0||lx>TILE||ly<0||ly>TILE)continue;const r=((st.rotation||0)%4+4)%4;const u=r===0?lx:r===1?TILE-ly:r===2?TILE-lx:ly;const v=r===0?ly:r===1?lx:r===2?TILE-ly:TILE-lx;if(v>=TILE-u)return true;}return false;
     }
     function actorSupportTop(actor) {
       const foot = actor.y + actor.h;
@@ -1525,11 +1526,11 @@
       plant: `<path d="M17 37H47L43 59H21Z" fill="#9a6032" stroke="#56351f" stroke-width="3"/><path d="M32 38V14M31 27Q9 25 13 8Q29 8 31 27M33 30Q55 27 51 10Q36 10 33 30" fill="#4f9b54" stroke="#28613a" stroke-width="3"/>`,
       plank: `<rect x="0" y="0" width="64" height="64" fill="#bd8b53" stroke="#684326" stroke-width="3"/><path d="M2 2H62V20H2Z" fill="#e2c18b"/><path d="M2 22H62V42H2Z" fill="#d3a66f"/><path d="M2 44H62V62H2Z" fill="#bd8b53"/><path d="M2 21H62M2 43H62" stroke="#76502f" stroke-width="3"/><path d="M7 7H57M7 28H57M7 50H57" stroke="#f0d5a5" stroke-width="2" stroke-linecap="round"/><path d="M13 11h8m18 0h10M20 33h9m12 0h12M9 55h10m21 0h13" stroke="#9a673d" stroke-width="2" stroke-linecap="round"/>`,
       woodBlock: `<rect x="5" y="5" width="54" height="54" fill="#99653c" stroke="#4c321f" stroke-width="3"/><path d="M11 19H53M11 34H53M11 49H53" stroke="#c08b53" stroke-width="3"/>`,
-      triangle: `<path d="M0 64H64V0Z" fill="#c69a63" stroke="#563b26" stroke-width="2"/><path d="M20 64 64 20M0 44 44 0" stroke="#e0bb86" stroke-width="2"/>`,
-      woodSword: `<path d="M30 3 42 15 19 38 7 26Z" fill="#a66b3d" stroke="#54351f" stroke-width="3"/><path d="M8 24 21 37 13 48 1 36Z" fill="#d5b783" stroke="#60452d" stroke-width="3"/><path d="M9 48 17 56 8 63 2 57Z" fill="#80502d"/>`,
-      stoneSword: `<path d="M30 3 42 15 19 38 7 26Z" fill="#aeb8c4" stroke="#4b5662" stroke-width="3"/><path d="M8 24 21 37 13 48 1 36Z" fill="#d5b783" stroke="#60452d" stroke-width="3"/><path d="M9 48 17 56 8 63 2 57Z" fill="#80502d"/>`,
+      triangle: `<path d="M0 64H64V0Z" fill="#c69a63" stroke="#563b26" stroke-width="2"/><path d="M12 52H60M24 40H60M36 28H60M48 16H60" stroke="#e0bb86" stroke-width="2"/>`,
+      woodSword: `<path d="M34 2 46 14 20 40 8 28Z" fill="#a66b3d" stroke="#54351f" stroke-width="3"/><path d="M5 25 18 38 12 45 0 32Z" fill="#d5b783" stroke="#60452d" stroke-width="3"/><path d="M10 43 19 52 9 62 1 54Z" fill="#80502d"/>`,
+      stoneSword: `<path d="M34 2 46 14 20 40 8 28Z" fill="#aeb8c4" stroke="#4b5662" stroke-width="3"/><path d="M5 25 18 38 12 45 0 32Z" fill="#d5b783" stroke="#60452d" stroke-width="3"/><path d="M10 43 19 52 9 62 1 54Z" fill="#80502d"/>`,
       stoneBrickSupportWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M18 9V55M32 9V55M46 9V55" stroke="#a5adb1" stroke-width="3"/>`,
-      stoneBrickTriangle: `<path d="M0 64H64V0Z" fill="#737d83" stroke="#3e484e" stroke-width="2"/><path d="M20 64 64 20M0 44 44 0" stroke="#a5adb1" stroke-width="2"/>`,
+      stoneBrickTriangle: `<path d="M0 64H64V0Z" fill="#737d83" stroke="#3e484e" stroke-width="2"/><path d="M12 52H60M24 40H60M36 28H60M48 16H60" stroke="#a5adb1" stroke-width="2"/>`,
       trapdoor: `<rect x="1" y="5" width="62" height="15" fill="#956039" stroke="#593c27" stroke-width="3"/><path d="M12 7V18M32 7V18M52 7V18" stroke="#d9b16d" stroke-width="2"/>`,
       ladder: `<path d="M12 3V61M52 3V61M12 13H52M12 25H52M12 37H52M12 49H52" fill="none" stroke="#956039" stroke-width="6"/>`
     };
@@ -2406,7 +2407,7 @@
       addPlayerActionEffect("attack",aim);
       const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=92&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
       if(!hits.length)show("You swing at empty air.");
-      for(const h of hits){const e=h.e,weapon=selectedItem(),damage=weapon==="stoneSword"?42:weapon==="woodSword"?28:tools.axe?25:tools.woodAxe?16:10;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240+Math.sign(dx||Math.cos(angle))*80;e.vy=Math.min(e.vy||0,-105);if(e.hp<=0){enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");}
+      for(const h of hits){const e=h.e,weapon=selectedItem(),damage=weapon==="stoneSword"?42:weapon==="woodSword"?28:tools.axe?25:tools.woodAxe?16:10;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240;e.vy=Math.min(e.vy||0,-105);if(e.hp<=0){enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");}
       updateUI();return true;
     }
 
