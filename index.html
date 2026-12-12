@@ -1044,7 +1044,7 @@
       { name: "Rough wood wall", cost: { wood: 1 }, structure: "wall", layer: "background" },
       { name: "Rough wood floor", cost: { wood: 1 }, structure: "floor" },
       { name: "Carpentry bench", cost: { wood: 5, stone: 1 }, structure: "bench" },
-      { name: "Wooden planks (1)", cost: { wood: 1 }, output: "plank", amount: 1, bench: true },
+      { name: "Wooden planks", cost: { wood: 1 }, output: "plank", amount: 1, bench: true },
       { name: "Wooden plank wall", cost: { plank: 1 }, structure: "supportWall", bench: true },
       { name: "Wooden triangular block", cost: { plank: 1 }, structure: "triangle", bench: true },
       { name: "Wooden plank floor", cost: { plank: 1 }, structure: "plankFloor", bench: true },
@@ -1748,13 +1748,21 @@
     function chooseRecipe(i) {
       if (!recipes[i]) return;
       if (selectedRecipe === i) queuedCrafts++;
-      else {
-        selectedRecipe = i;
-        queuedCrafts = 1;
-      }
+      selectedRecipe = i;
+      queuedCrafts = 1;
       renderRecipes();
-      document.getElementById("queueInfo").textContent = `Selected: ${recipes[i].name} · queued: ${queuedCrafts}. Click a slot to craft.`;
+      document.getElementById("queueInfo").textContent = `Selected: ${recipes[i].name} · queued: ${queuedCrafts}. Scroll to adjust, then click an inventory slot to craft.`;
     }
+
+
+    document.getElementById("recipes").addEventListener("wheel", e => {
+      if (selectedRecipe < 0) return;
+      e.preventDefault();
+      queuedCrafts = Math.max(1, Math.min(99, queuedCrafts + (e.deltaY < 0 ? 1 : -1)));
+      renderRecipes();
+      const info = document.getElementById("queueInfo");
+      if (info) info.textContent = `Selected: ${recipes[selectedRecipe].name} · queued: ${queuedCrafts}. Scroll to adjust, then click an inventory slot to craft.`;
+    }, { passive: false });
 
     function clickSlot(area, index) {
       const slots = area === "bag" ? bagSlots : hotbarSlots;
@@ -4015,7 +4023,7 @@
         show("That placement would exceed the building's support limit.");
         return false;
       }
-      structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, rotation: id === "triangle" ? selectedBlockRotation : 0 });
+      structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, hingeLeft: id === "door" ? player.x + player.w / 2 > cell.x + TILE / 2 : false, rotation: id === "triangle" ? selectedBlockRotation : 0 });
       checkStructuralIntegrity();
       setItemCount(id, itemCount(id) - 1);
       if (itemCount(id) <= 0) hotbarSlots[activeHotbar] = null;
