@@ -2415,7 +2415,7 @@
               if (furniture.some(st => !backgroundAt(Math.round(st.x / TILE), Math.round(st.cellY / TILE)))) continue;
               const px = Math.floor((player.x + player.w / 2) / TILE), py = Math.floor((player.y + player.h / 2) / TILE);
               const contains = px > left && px < right && py > top && py < bottom;
-              const furniture = interior.filter(v => v.s && furnitureTypes.includes(v.s.type)).map(v => v.s);
+              if (!backgroundAt(dc, dr)) continue;
               const structural = 22 + Math.min(8, bgRatio * 8), space = Math.max(0, 15 - Math.max(0, total - 48) * .6);
               const furnitureScore = Math.min(30, furniture.reduce((n, v) => n + ({ bed: 8, chair: 4, table: 5, fire: 7, torch: 5, plant: 4, chest: 2, largeChest: 3, reinforcedChest: 3, bench: 2, stoneBench: 2 }[v.type] || 0), 0));
               const lighting = furniture.some(v => v.type === "fire" || v.type === "torch") ? 15 : 0;
@@ -2545,7 +2545,8 @@
         structures.forEach(st => {
           if (st.type === "plankBlock") st.type = "plank";
           if (st.sourceItem === "plankBlock") st.sourceItem = "plank";
-          if (["wall", "supportWall", "stoneWall", "door"].includes(st.type)) st.layer = "background";
+          if (["wall", "supportWall", "stoneWall"].includes(st.type)) st.layer = "background";
+          else if (st.type === "door") st.layer = "foreground";
           else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(st.type)) st.layer = "decoration";
         });
         enemies = d.enemies || [];
@@ -2626,16 +2627,8 @@
     function update(dt) {
       if (!gameStarted || dead) return;
       if (sleeping) {
-        time += dt * 240;
-        while (time >= 1440) { time -= 1440; day++; }
-        player.hunger = Math.max(0, player.hunger - dt * 2.4);
-        if (player.hunger <= 0) player.health = Math.max(0, player.health - dt * 2);
-        for (const e of enemies) { e.x += (e.vx || 0) * dt * 8; e.x = Math.max(0, Math.min(WORLD_WIDTH - (e.w || 24), e.x)); }
-        if (day > sleepWakeDay || (day === sleepWakeDay && time >= 360)) {
-          sleeping = false; player.health = Math.min(100, player.health + 18); player.stamina = 100;
-          show("You wake at dawn, rested and ready for the day."); saveWorld();
-        }
-        updateHUD(); return;
+        // Run the normal simulation faster so wildlife, drops, hunger and growth advance together.
+        dt *= 4; keys = {}; jumpQueued = false; jumpBuffer = 0; player.vx = 0;
       }
       for (const st of structures.filter(s => s.type === "door")) {
         const near = Math.abs((st.x + 16) - (player.x + player.w / 2)) < 31 && Math.abs(st.cellY - (player.y + player.h / 2)) < 72;
@@ -2877,9 +2870,10 @@
 
       // Survival
       time += dt * 4;
-      if (time >= 1440) {
-        time -= 1440;
-        day++;
+      while (time >= 1440) { time -= 1440; day++; }
+      if (sleeping && day >= sleepWakeDay && time >= 360) {
+        sleeping = false; player.health = Math.min(100, player.health + 18); player.stamina = 100;
+        show("You wake at dawn, rested and ready for the day."); saveWorld();
       }
       player.hunger = Math.max(0, player.hunger - dt * .12);
       if (player.hunger <= 0) player.health -= dt * .45;
@@ -3961,7 +3955,7 @@
     }
 
     function placementLayer(id) {
-      if (["wall", "supportWall", "stoneWall", "door"].includes(id)) return "background";
+      if (["wall", "supportWall", "stoneWall"].includes(id)) return "background";
       if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id)) return "decoration";
       return "foreground";
     }
@@ -3986,7 +3980,7 @@
         return false;
       }
       const hasBackgroundWall = structures.some(st => st.x === cell.x && st.cellY === cell.y && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
-      if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id) && !hasBackgroundWall) {
+      if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id) && !hasBackgroundWall) {
         show("Place a background wall behind this item first."); return false;
       }
       if (placementWouldOverload(point)) {
@@ -4012,7 +4006,7 @@
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
       const hasBackgroundWall = structures.some(st => st.x === c.x && st.cellY === c.y && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
-      const needsBackground = ["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id);
+      const needsBackground = ["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id);
       return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point) && (!needsBackground || hasBackgroundWall);
     }
 
