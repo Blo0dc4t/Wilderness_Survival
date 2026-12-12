@@ -2430,7 +2430,7 @@
               const backgroundCount = interior.filter(v => backgroundAt(v.x, v.y)).length, total = interior.length, bgRatio = total ? backgroundCount / total : 0;
               const furnitureTypes = ["bed", "chair", "table", "fire", "torch", "plant", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench"];
               const furniture = interior.filter(v => v.s && furnitureTypes.includes(v.s.type)).map(v => v.s);
-              if (furniture.some(st => !backgroundAt(Math.round(st.x / TILE), Math.round(st.cellY / TILE)))) continue;
+              if (furniture.some(st => st.type !== "bench" && !backgroundAt(Math.round(st.x / TILE), Math.round(st.cellY / TILE)))) continue;
               const px = Math.floor((player.x + player.w / 2) / TILE), py = Math.floor((player.y + player.h / 2) / TILE);
               const contains = px > left && px < right && py > top && py < bottom;
               if (!backgroundAt(dc, dr)) continue;
@@ -4009,7 +4009,7 @@
         return false;
       }
       const hasBackgroundWall = hasBackgroundWallAt(cell.x, cell.y);
-      if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id) && !hasBackgroundWall) {
+      if (["stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id) && !hasBackgroundWall) {
         show("Place a background wall behind this item first."); return false;
       }
       if (placementWouldOverload(point)) {
@@ -4035,7 +4035,7 @@
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
       const hasBackgroundWall = hasBackgroundWallAt(c.x, c.y);
-      const needsBackground = ["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id);
+      const needsBackground = ["stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id);
       return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point) && (!needsBackground || hasBackgroundWall);
     }
 
