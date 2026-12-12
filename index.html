@@ -1554,7 +1554,7 @@
       const img = sharedWorldImage(s.type);
       if (!img.complete || !img.naturalWidth) return true;
       let dx = x, dy = y - 40, dw = 36, dh = 40;
-      if (["floor","plankFloor","stoneBrickFloor"].includes(s.type)) { dy=y-10.67; dh=10.67; dw=32; dx=x;
+      if (["floor","plankFloor","stoneBrickFloor"].includes(s.type)) { dy=y-32; dh=10.67; dw=32; dx=x;
       } else if (s.type==="trapdoor") { dy=y-32; dh=10.67; dw=32; dx=x;
       } else if (s.type==="ladder") { dy=y-32; dh=32; dw=32; dx=x;
       } else if (s.type === "plank") {
@@ -1562,7 +1562,7 @@
         dh = 32;
         dw = 32;
         dx = x;
-      } else if (["wall", "supportWall", "stoneBrickWall"].includes(s.type)) {
+      } else if (["wall", "supportWall", "stoneBrickWall", "stoneBrickSupportWall"].includes(s.type)) {
         ctx.save();
         ctx.fillStyle = s.type === "wall" ? "#79502f" : s.type === "supportWall" ? "#d8bd8a" : "#737d83";
         ctx.fillRect(x, y - 32, 32, 32);
