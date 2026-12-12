@@ -2062,7 +2062,7 @@
       return { component, anchors };
     }
     function structuralCapacity(anchors) {
-      return anchors.reduce((n,st) => n + ({stoneBrickBlock:144,dirt:24,woodBlock:96,plank:96,supportWall:48,stoneBrickWall:120,floor:48,plankFloor:48,stoneBrickFloor:96,stoneBrickRoof:72,door:96}[st.type] || 20), 0);
+      return anchors.reduce((n,st)=>n+({stoneBrickBlock:360,dirt:48,woodBlock:240,plank:240,supportWall:120,stoneBrickWall:240,floor:120,plankFloor:120,stoneBrickFloor:240,stoneBrickRoof:180,stoneBrickTriangle:180,triangle:160,roof:120,door:180,trapdoor:120}[st.type]||40),0);
     }
     function placementWouldOverload(point) {
       if (!worldSettings.weightLimits) return false;
