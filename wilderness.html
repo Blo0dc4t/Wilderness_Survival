@@ -75,6 +75,17 @@ h3{margin:0;color:#f0d9a7;font-size:20px;letter-spacing:2px;text-shadow:1px 2px 
 #menu button{background:#477c58;border:0;color:white;padding:14px 35px;font-size:17px;border-radius:5px;cursor:pointer}
 #menu button:hover{background:#619d70}
 #menu .sub{font-size:12px;color:#91a79b}
+#menu-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+#menu-actions button{padding:12px 18px;font-size:14px}
+#settingsPanel{width:min(560px,94vw);max-height:88vh;overflow:auto;background:#18251e;border:2px solid #82977f;border-radius:12px;padding:24px;text-align:left;box-shadow:0 18px 70px #000d}
+#settingsPanel h2{margin:0 0 8px;color:#e8d7a8;letter-spacing:2px}
+#settingsPanel p{color:#b9c7c1;font-size:13px;line-height:1.5}
+.setting-row{display:flex;align-items:flex-start;gap:12px;padding:13px 4px;border-top:1px solid #ffffff20;color:#eef2e9}
+.setting-row input{width:19px;height:19px;accent-color:#79b987;flex:0 0 auto;margin-top:2px}
+.setting-row small{display:block;color:#aebdb1;margin-top:4px;line-height:1.4}
+#settingsPanel .settings-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+#settingsPanel button{padding:10px 16px;border:0;border-radius:5px;background:#477c58;color:white;font-weight:bold;cursor:pointer}
+#settingsPanel button.secondary{background:#39483f;border:1px solid #758679}
 .hidden{display:none!important}
 @media(max-width:700px){
  #inventoryToggle{top:auto;bottom:calc(48vh + 22px);right:12px}
@@ -101,7 +112,7 @@ h3{margin:0;color:#f0d9a7;font-size:20px;letter-spacing:2px;text-shadow:1px 2px 
  <div class="panel-head"><h3>🎒 INVENTORY</h3><button class="panel-close" onclick="toggleInventory(false)" aria-label="Close inventory">×</button></div>
  <div class="inventory-layout">
   <section class="inventory-section" id="craftingSection">
-   <div class="inventory-section-head"><div><div class="section-label">⚒ CRAFTING WORKBENCH</div><div class="section-hint">Choose a recipe, then select an empty inventory slot. Plank-built pieces need a carpentry bench.</div></div><input id="craftSearch" type="search" placeholder="⌕  Search recipes..." oninput="renderRecipes()" aria-label="Search crafting recipes"></div>
+   <div class="inventory-section-head"><div><div class="section-label">⚒ CRAFTING WORKBENCH</div><div class="section-hint">All recipes are listed. Locked recipes explain missing materials or the workstation required. Select a recipe, then an inventory slot to craft.</div></div><input id="craftSearch" type="search" placeholder="⌕  Search recipes..." oninput="renderRecipes()" aria-label="Search crafting recipes"></div>
    <div id="recipes"></div><div id="queueInfo">Choose a recipe to begin crafting.</div>
   </section>
   <section class="inventory-section" id="storageSection">
@@ -138,7 +149,15 @@ h3{margin:0;color:#f0d9a7;font-size:20px;letter-spacing:2px;text-shadow:1px 2px 
   Gather resources. Craft tools. Build a home.<br>
   Survive as long as you can.</p>
   <p class="sub">Seeded procedural world • Dirt and stone strata • Single player survival</p>
-  <button onclick="startGame()">ENTER THE WILDERNESS</button>
+  <div id="menu-actions"><button id="continueButton" onclick="startGame()">CONTINUE</button><button onclick="openNewWorldSettings()">NEW WORLD</button></div>
+ </div>
+ <div id="settingsPanel" class="hidden">
+  <h2>NEW WORLD SETTINGS</h2>
+  <p>Choose how building and tree harvesting work in this world. These choices are saved with the world.</p>
+  <label class="setting-row"><input id="settingWeight" type="checkbox" checked><span><b>Structural weight limits</b><small>Buildings have a support capacity. Large unsupported loads can cause a collapse.</small></span></label>
+  <label class="setting-row"><input id="settingCollapse" type="checkbox" checked><span><b>Structural collapse</b><small>Disconnected building pieces fall away when their support is removed.</small></span></label>
+  <label class="setting-row"><input id="settingFelling" type="checkbox" checked><span><b>Automatic tree felling</b><small>Chopping a tree brings the whole tree down and releases its wood and sticks. Turn off for slower, multi-hit harvesting.</small></span></label>
+  <div class="settings-actions"><button class="secondary" onclick="closeNewWorldSettings()">CANCEL</button><button onclick="confirmNewWorld()">CREATE WORLD</button></div>
  </div>
 </div>
 
@@ -191,7 +210,7 @@ let player={
 let inv={
  wood:0,stone:0,sticks:0,dirt:0,fiber:0,
  berries:3,flowers:0,
- ore:0,food:0
+ ore:0,food:0,meal:0
 };
 
 let tools={woodAxe:false,woodPickaxe:false,axe:false,pickaxe:false};
@@ -206,6 +225,9 @@ let detectedHouses=[];let potentialHouses=[];let currentHouseId=null;let housing
 let mouseAction={button:-1,screenX:0,screenY:0,elapsed:0,dragCells:[],lastCell:null};
 let miningTarget=null,miningProgress=0;
 let mouseWorld={x:0,y:0},mouseLastMoved=0;
+let worldSettings={weightLimits:true,structuralCollapse:true,automaticFelling:true};
+let pendingWorldSettings={...worldSettings};
+let activeCraftStation=null;
 
 const recipes=[
  {name:"Wooden axe",cost:{wood:3,sticks:2},tool:"woodAxe"},
@@ -229,16 +251,17 @@ const recipes=[
  {name:"Large chest",cost:{plank:6,stone:2},structure:"largeChest",bench:true},
  {name:"Reinforced chest",cost:{plank:5,stone:5,ore:2},structure:"reinforcedChest",bench:true},
  {name:"Cooked food",cost:{food:1},food:true},
+ {name:"Hearty meal",cost:{food:1,berries:2},output:"meal",station:"fire"},
  {name:"Small rucksack",cost:{wood:6,fiber:4},pack:4,output:"smallPack"},
  {name:"Medium rucksack",cost:{wood:10,fiber:8},pack:8,output:"mediumPack"},
  {name:"Large rucksack",cost:{wood:16,fiber:12,ore:4},pack:16,output:"largePack"}
 ];
-const RESOURCE_SLOTS=["wood","stone","sticks","dirt","fiber","berries","flowers","ore","food"];
+const RESOURCE_SLOTS=["wood","stone","sticks","dirt","fiber","berries","flowers","ore","food","meal"];
 let bagSlots=Array(24).fill(null),hotbarSlots=Array(8).fill(null);
 let activeHotbar=0,selectedRecipe=-1,queuedCrafts=0,selectedBagIndex=-1;
 let craftedCounts={};
-const itemNames={wood:"Wood",stone:"Stone",sticks:"Sticks",dirt:"Dirt",fiber:"Fiber",berries:"Berries",flowers:"Flowers",ore:"Ore",food:"Food",plank:"Wooden planks",woodBlock:"Wood block",woodAxe:"Wooden axe",woodPickaxe:"Wooden pickaxe",axe:"Stone axe",pickaxe:"Stone pickaxe",fire:"Campfire",wall:"Rough wood wall",supportWall:"Wooden plank wall",floor:"Rough wood floor",plankFloor:"Wooden plank floor",door:"Wooden door",roof:"Wooden roof",bed:"Bed",chest:"Wooden chest",largeChest:"Large chest",reinforcedChest:"Reinforced chest",bench:"Carpentry bench",chair:"Wooden chair",table:"Wooden table",plant:"Wooden plant pot",smallPack:"Small rucksack",mediumPack:"Medium rucksack",largePack:"Large rucksack"};
-const itemIcons={wood:"🪵",stone:"🪨",sticks:"🥢",dirt:"🟫",fiber:"🌿",berries:"🫐",flowers:"🌼",ore:"⛏️",food:"🍖",woodAxe:"🪓",woodPickaxe:"⛏️",axe:"🪓",pickaxe:"⛏️",fire:"🔥",wall:"🪵",supportWall:"🪵",floor:"🪵",plankFloor:"🪵",door:"🚪",roof:"🏠",bed:"🛏️",chest:"📦",largeChest:"🧰",reinforcedChest:"🔒",bench:"🪚",chair:"🪑",table:"🪑",plant:"🪴",plank:"🪵",woodBlock:"🪵",smallPack:"🎒",mediumPack:"🎒",largePack:"🎒"};
+const itemNames={wood:"Wood",stone:"Stone",sticks:"Sticks",dirt:"Dirt",fiber:"Fiber",berries:"Berries",flowers:"Flowers",ore:"Ore",food:"Food",meal:"Hearty meal",plank:"Wooden planks",woodBlock:"Wood block",woodAxe:"Wooden axe",woodPickaxe:"Wooden pickaxe",axe:"Stone axe",pickaxe:"Stone pickaxe",fire:"Campfire",wall:"Rough wood wall",supportWall:"Wooden plank wall",floor:"Rough wood floor",plankFloor:"Wooden plank floor",door:"Wooden door",roof:"Wooden roof",bed:"Bed",chest:"Wooden chest",largeChest:"Large chest",reinforcedChest:"Reinforced chest",bench:"Carpentry bench",chair:"Wooden chair",table:"Wooden table",plant:"Wooden plant pot",smallPack:"Small rucksack",mediumPack:"Medium rucksack",largePack:"Large rucksack"};
+const itemIcons={wood:"🪵",stone:"🪨",sticks:"🥢",dirt:"🟫",fiber:"🌿",berries:"🫐",flowers:"🌼",ore:"⛏️",food:"🍖",meal:"🍲",woodAxe:"🪓",woodPickaxe:"⛏️",axe:"🪓",pickaxe:"⛏️",fire:"🔥",wall:"🪵",supportWall:"🪵",floor:"🪵",plankFloor:"🪵",door:"🚪",roof:"🏠",bed:"🛏️",chest:"📦",largeChest:"🧰",reinforcedChest:"🔒",bench:"🪚",chair:"🪑",table:"🪑",plant:"🪴",plank:"🪵",woodBlock:"🪵",smallPack:"🎒",mediumPack:"🎒",largePack:"🎒"};
 
 
 function surfaceAt(x){
@@ -296,11 +319,9 @@ function generate(){
   }
 
   // Occasional wandering creatures
-  if(rand(x*9.31)>.995){
-   enemies.push({
-    x:x*TILE,y:surface-28,w:27,h:28,
-    hp:35,vx:0,attack:0
-   });
+  if(rand(x*9.31)>.991){
+   const creatureRoll=rand(x*17.13),type=creatureRoll<.48?"rabbit":creatureRoll<.82?"deer":"wolf";
+   enemies.push({type,x:x*TILE,y:surface-(type==="deer"?42:28),w:type==="deer"?38: type==="rabbit"?24:29,h:type==="deer"?42: type==="rabbit"?22:30,hp:type==="deer"?30:type==="rabbit"?18:40,vx:0,attack:0,dir:rand(x*4.7)>.5?1:-1});
   }
  }
  player.x=WORLD_WIDTH/2;
@@ -309,15 +330,53 @@ function generate(){
 }
 
 function startGame(){
+ if(!loadWorld()){
+  openNewWorldSettings();
+  return;
+ }
  document.getElementById("overlay").classList.add("hidden");
  gameStarted=true;
  dead=false;
- if(!loadWorld())generate();
- show("You wake in an unfamiliar wilderness. Gather fallen logs for wood and sticks, then craft wooden tools!");
+ document.querySelector("#menu h1").textContent="WILDERNESS";
+ document.querySelector("#menu p").innerHTML="A world of your own awaits.<br>Gather resources. Craft tools. Build a home.<br>Survive as long as you can.";
+ const menuButton=document.querySelector("#menu button");
+ menuButton.textContent="ENTER THE WILDERNESS";
+ menuButton.onclick=startGame;
+ show("Welcome back to your wilderness!");
  updateUI();
  saveWorld();
 }
 
+function openNewWorldSettings(){
+ pendingWorldSettings={...worldSettings};
+ document.getElementById("settingWeight").checked=pendingWorldSettings.weightLimits;
+ document.getElementById("settingCollapse").checked=pendingWorldSettings.structuralCollapse;
+ document.getElementById("settingFelling").checked=pendingWorldSettings.automaticFelling;
+ document.getElementById("menu").classList.add("hidden");
+ document.getElementById("settingsPanel").classList.remove("hidden");
+}
+function closeNewWorldSettings(){document.getElementById("settingsPanel").classList.add("hidden");document.getElementById("menu").classList.remove("hidden");}
+function confirmNewWorld(){
+ pendingWorldSettings={weightLimits:document.getElementById("settingWeight").checked,structuralCollapse:document.getElementById("settingCollapse").checked,automaticFelling:document.getElementById("settingFelling").checked};
+ worldSettings={...pendingWorldSettings};
+ document.getElementById("settingsPanel").classList.add("hidden");
+ newWorld();
+}
+function newWorld(){
+ try{localStorage.removeItem("wildernessSaveV4");localStorage.removeItem("wildernessSaveV3");localStorage.removeItem("wildernessSaveV2");}catch(e){}
+ seed=Math.floor(Math.random()*999999);
+ player={x:100,y:200,w:23,h:43,vx:0,vy:0,ground:false,health:100,hunger:100,stamina:100,facing:1};
+ inv={wood:0,stone:0,sticks:0,dirt:0,fiber:0,berries:3,flowers:0,ore:0,food:0,meal:0};
+ tools={woodAxe:false,woodPickaxe:false,axe:false,pickaxe:false};
+ day=1;time=480;craftedCounts={};bagSlots=Array(24).fill(null);hotbarSlots=Array(8).fill(null);activeHotbar=0;
+ selectedRecipe=-1;queuedCrafts=0;selectedBagIndex=-1;selectedBuild=0;building=false;dead=false;gameStarted=true;
+ regenTimer=0;attackCooldown=0;housingScanTimer=0;lastAutoSave=0;miningTarget=null;miningProgress=0;activeCraftStation=null;
+ worldSettings={...pendingWorldSettings};
+ mouseAction={button:-1,screenX:0,screenY:0,elapsed:0,dragCells:[],lastCell:null};
+ generate();camera.x=Math.max(0,Math.min(WORLD_WIDTH-W,player.x+player.w/2-W/2));camera.y=player.y+player.h/2-H/2;
+ document.getElementById("overlay").classList.add("hidden");document.getElementById("inventory").classList.add("hidden");document.getElementById("housingPanel").classList.add("hidden");document.getElementById("chestPanel").classList.add("hidden");
+ updateUI();show("A fresh world awaits. Good luck out there!");saveWorld();
+}
 function show(t){
  let m=document.getElementById("message");
  m.textContent=t;
@@ -405,10 +464,18 @@ function renderRecipes(){
  const search=(document.getElementById("craftSearch")?.value||"").trim().toLowerCase();
  const list=recipes.map((r,i)=>({r,i})).filter(({r})=>`${r.name} ${Object.entries(r.cost).map(([k,v])=>v+" "+k).join(" ")}`.toLowerCase().includes(search));
  document.getElementById("recipes").innerHTML=list.map(({r,i})=>{
-  const owned=r.tool&&tools[r.tool],locked=!!r.bench&&!structures.some(st=>st.type==="bench"&&Math.abs(st.x-player.x)<150),ready=canAfford(r.cost)&&!owned&&!locked;
-  const cost=Object.entries(r.cost).map(([k,v])=>v+" "+k).join(", ")+(r.pack?` · +${r.pack} inventory slots`:"");
+  const owned=r.tool&&tools[r.tool];
+  const stationType=r.bench?"bench":(r.station||null);
+  const station=stationType?(itemNames[stationType]||({fire:"Campfire"}[stationType])||stationType):null;
+  const atStation=!stationType||structures.some(st=>st.type===stationType&&Math.hypot(st.x+16-(player.x+player.w/2),st.cellY+16-(player.y+player.h/2))<100);
+  const missing=Object.entries(r.cost).filter(([k,v])=>itemCount(k)<v).map(([k,v])=>`${v-itemCount(k)} ${itemNames[k]||k}`);
+  const ready=canAfford(r.cost)&&!owned&&atStation;
+  const cost=Object.entries(r.cost).map(([k,v])=>v+" "+(itemNames[k]||k)).join(", ")+(r.pack?` · +${r.pack} inventory slots`:"");
   const output=recipeOutput(r),icon=itemIcons[output]||"⚒";
-  return `<button class="recipe ${ready?"ready":"unready"} ${selectedRecipe===i?"chosen":""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}${owned?" · Already owned":""}</small></span></span><b>${selectedRecipe===i?"×"+queuedCrafts:(locked?"🔒":(ready?"✓":"✕"))}</b></button>`;
+  const reason=[...(station&&!atStation?[`Requires ${station}`]:[]),...(missing.length?[`Missing: ${missing.join(", ")}`]:[]),...(owned?["Already owned"]:[])].join(" · ");
+  const tip=`${r.name}\nCost: ${cost}\n${reason||"Ready to craft"}`;
+  const status=station&&!atStation?`Requires: ${station}`:missing.length?`Missing: ${missing.join(", ")}`:owned?"Already owned": "Ready to craft";
+  return `<button title="${tip.replaceAll('"','&quot;')}" class="recipe ${ready?"ready":"unready"} ${selectedRecipe===i?"chosen":""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}<br>${status}</small></span></span><b>${selectedRecipe===i?"×"+queuedCrafts:(ready?"✓":"🔒")}</b></button>`;
  }).join("")||'<div class="item">No matching recipes.</div>';
 }
 function updateUI(){
@@ -426,7 +493,7 @@ function clickSlot(area,index){
  const slots=area==="bag"?bagSlots:hotbarSlots;
  if(selectedRecipe>=0){
   const r=recipes[selectedRecipe],output=recipeOutput(r),current=slots[index];
-  if(r.bench&&!structures.some(st=>st.type==="bench"&&Math.abs(st.x-player.x)<150)){show("You must be near a Carpentry Bench to craft this.");return;}
+  const requiredStation=r.bench?"bench":r.station;if(requiredStation&&!structures.some(st=>st.type===requiredStation&&Math.hypot(st.x+16-(player.x+player.w/2),st.cellY+16-(player.y+player.h/2))<100)){show(`You need to be beside a ${itemNames[requiredStation]||({fire:"Campfire"}[requiredStation])||requiredStation} to craft this.`);return;}
   if(current&&current!==output){show("That slot is occupied. Choose an empty slot or the same item.");return;}
   let made=0;
   for(let n=0;n<Math.max(1,queuedCrafts);n++){
@@ -472,7 +539,7 @@ function objectAt(point){
  for(let i=objects.length-1;i>=0;i--){
   const o=objects[i],x=o.x,y=o.y;
   let hit=false;
-  if(o.type==="tree")hit=point.x>=x-32&&point.x<=x+86&&point.y>=y-142&&point.y<=y+2;
+  if(o.type==="tree")hit=point.x>=x+18&&point.x<=x+46&&point.y>=y-136&&point.y<=y+3;
   else if(o.type==="rock"||o.type==="ore")hit=point.x>=x-4&&point.x<=x+40&&point.y>=y-38&&point.y<=y+5;
   else hit=point.x>=x-5&&point.x<=x+38&&point.y>=y-42&&point.y<=y+5;
   if(hit)return o;
@@ -550,6 +617,34 @@ function getDigTarget(point){
 function spawnDrop(item,x,y,count=1){
  for(let i=0;i<count;i++)groundDrops.push({item,x:x+(Math.random()-.5)*18,y:y-8,vx:(Math.random()-.5)*55,vy:-70-Math.random()*45});
 }
+function structuralType(st){return ["supportWall","woodBlock","stone","dirt","floor","plankFloor","roof","door"].includes(st.type);}
+function structureWeight(st){return ({supportWall:2,woodBlock:2,stone:3,dirt:2,floor:2,plankFloor:1,roof:1,door:2}[st.type]||1);}
+function checkStructuralIntegrity(){
+ if(!worldSettings.structuralCollapse&&!worldSettings.weightLimits)return;
+ const pieces=structures.filter(structuralType),byCell=new Map(pieces.map(st=>[`${Math.round(st.x/TILE)}:${Math.round(st.cellY/TILE)}`,st]));
+ const visited=new Set();let collapsed=0;
+ for(const first of pieces){const firstKey=`${Math.round(first.x/TILE)}:${Math.round(first.cellY/TILE)}`;if(visited.has(firstKey))continue;
+  const component=[],queue=[first],anchors=[];visited.add(firstKey);
+  while(queue.length){const st=queue.shift(),col=Math.round(st.x/TILE),row=Math.round(st.cellY/TILE);component.push(st);
+   const below=byCell.get(`${col}:${row+1}`);
+   const grounded=row+1>=terrain[Math.max(0,Math.min(WORLD_TILES-1,col))]||(!below&&terrainSolidAt(st.x+16,st.cellY+33));
+   if(grounded)anchors.push(st);
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const key=`${col+dx}:${row+dy}`,next=byCell.get(key);if(next&&!visited.has(key)){visited.add(key);queue.push(next);}}
+  }
+  const totalWeight=component.reduce((n,st)=>n+structureWeight(st),0);
+  const supportCapacity=anchors.reduce((n,st)=>n+({stone:24,dirt:8,woodBlock:14,supportWall:18,floor:12,plankFloor:12,door:10}[st.type]||10),0);
+  const unsupported=worldSettings.structuralCollapse&&anchors.length===0;
+  const overloaded=worldSettings.weightLimits&&anchors.length>0&&totalWeight>supportCapacity;
+  if(unsupported||overloaded){
+   const keep=new Set(anchors);const falling=component.filter(st=>!keep.has(st));
+   if(!falling.length)continue;
+   for(const st of falling){const idx=structures.indexOf(st);if(idx>=0)structures.splice(idx,1);spawnDrop(st.type==="stone"?"stone":"wood",st.x+16,st.cellY+12,1);}
+   collapsed+=falling.length;
+  }
+ }
+ if(collapsed){show(`${collapsed} unsupported or overloaded building piece${collapsed===1?"":"s"} collapsed.`);detectHouses();saveWorld();}
+}
+
 function digTarget(target){
  if(!target||!canReach(mouseWorld))return false;
  const type=target.type;
@@ -561,13 +656,21 @@ function digTarget(target){
  const dropOriginX=obj.x+16;
  const dropOriginY=target.kind==="structure" ? obj.cellY+16 : obj.y-10;
  // A block/object is removed in one completed mining action, not a series of hits.
- if(target.kind==="object")objects.splice(objects.indexOf(obj),1);
- else if(target.kind==="terrain"){minedTerrain.add(obj.key);terrainBlocks.delete(obj.key);}
- else structures.splice(structures.indexOf(obj),1);
+ if(target.kind==="object"){
+  if(!(type==="tree"&&!worldSettings.automaticFelling&&(obj.hp||4)>1))objects.splice(objects.indexOf(obj),1);
+ }else if(target.kind==="terrain"){
+  minedTerrain.add(obj.key);terrainBlocks.delete(obj.key);
+ }else if(target.kind==="structure"){
+  const structureIndex=structures.indexOf(obj);if(structureIndex>=0)structures.splice(structureIndex,1);
+ }
  const drop=(item,count=1,x=dropOriginX,y=dropOriginY)=>spawnDrop(item,x,y,count);
  if(type==="tree"){
-  // The entire tree comes down together as several collectible pieces.
-  drop("wood",3,obj.x+16,obj.y-75);drop("sticks",2,obj.x+24,obj.y-48);
+  if(!worldSettings.automaticFelling){
+   obj.hp=(obj.hp||4)-1;
+   if(obj.hp>0){drop("wood",1,obj.x+25,obj.y-35);drop("sticks",1,obj.x+25,obj.y-18);show(`You chopped the trunk. ${obj.hp} more cuts to fell it.`);updateUI();saveWorld();return true;}
+  }
+  // Felling releases a bundle of timber and sticks as collectible drops.
+  drop("wood",4,obj.x+24,obj.y-45);drop("sticks",3,obj.x+28,obj.y-22);
  }else if(type==="rock")drop("stone",3,obj.x+18,obj.y-18);
  else if(type==="ore")drop("ore",3,obj.x+18,obj.y-18);
  else if(type==="dirt")drop("dirt",1,obj.x+16,obj.y+8);
@@ -580,6 +683,7 @@ function digTarget(target){
  else if(target.kind==="structure"&&type==="dirt")drop("dirt",1);
  else if(target.kind==="structure"&&["wall","supportWall","door","floor","plankFloor","roof","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","woodBlock"].includes(type))drop("wood",1);
  miningTarget=null;miningProgress=0;mouseAction.elapsed=0;
+ if(target.kind==="structure")checkStructuralIntegrity();
  updateUI();detectHouses();saveWorld();return true;
 }
 function digAt(point){const t=getDigTarget(point);return t?digTarget(t):false;}
@@ -718,18 +822,34 @@ function chestTransfer(id,direction){if(!chestOpen)return;const cap=chestOpen.ty
 function closeChest(){document.getElementById('chestPanel').classList.add('hidden');chestOpen=null;}
 
 function eat(){
- if(inv.berries>0){
-  inv.berries--;
+ if(inv.meal>0){inv.meal--;player.hunger=Math.min(100,player.hunger+60);player.health=Math.min(100,player.health+12);show("You ate a hearty meal. Hunger and health restored.");}
+ else if(inv.food>0){inv.food--;player.hunger=Math.min(100,player.hunger+45);player.health=Math.min(100,player.health+10);show("You ate cooked food. Hunger and health restored.");}
+ else if(inv.berries>0){inv.berries--;player.hunger=Math.min(100,player.hunger+25);player.health=Math.min(100,player.health+4);show("You ate some berries. Hunger and health restored a little.");}
+ else show("You have nothing to eat!");
+ updateUI();saveWorld();
+}
+
+// Right-click consumes the food currently selected in the hotbar.
+function eatSelectedItem(){
+ const id=selectedItem();
+ if(id!=="berries"&&id!=="food"&&id!=="meal")return false;
+ const count=itemCount(id);
+ if(count<=0){show("You have no more "+(id==="berries"?"berries":id==="meal"?"hearty meals":"cooked food")+".");hotbarSlots[activeHotbar]=null;updateUI();saveWorld();return true;}
+ setItemCount(id,count-1);
+ if(id==="meal"){
+  player.hunger=Math.min(100,player.hunger+60);player.health=Math.min(100,player.health+12);show("You ate a hearty meal. Hunger and health restored.");
+ }else if(id==="berries"){
   player.hunger=Math.min(100,player.hunger+25);
-  show("You ate some berries.");
- }else if(inv.food>0){
-  inv.food--;
-  player.hunger=Math.min(100,player.hunger+45);
-  show("You ate cooked food.");
+  player.health=Math.min(100,player.health+4);
+  show("You ate berries. A little health and hunger restored.");
  }else{
-  show("You have nothing to eat!");
+  player.hunger=Math.min(100,player.hunger+45);
+  player.health=Math.min(100,player.health+10);
+  show("You ate cooked food. Health and hunger restored.");
  }
- updateUI();
+ if(itemCount(id)<=0)hotbarSlots[activeHotbar]=null;
+ updateUI();saveWorld();
+ return true;
 }
 
 function attack(){
@@ -744,10 +864,10 @@ function attack(){
   e.hp-=(tools.axe?25:(tools.woodAxe?16:10));
   if(e.hp<=0){
    enemies.splice(enemies.indexOf(e),1);
-   inv.food+=1;
-   inv.berries+=1;
-   show("Creature defeated! You found food.");
-  }else show("You hit the creature!");
+   if(e.type==="rabbit")inv.food+=1;else if(e.type==="deer")inv.food+=3;else inv.food+=1;
+   if(e.type==="wolf")inv.berries+=1;
+   show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);
+  }else show(e.type==="deer"||e.type==="rabbit"?"You hit the animal!":"You hit the wolf!");
  }else show("You swing at empty air.");
  updateUI();
 }
@@ -834,8 +954,8 @@ function renderHousing(){
 }
 function cycleHouse(){if(!detectedHouses.length)return;const idx=detectedHouses.findIndex(h=>h.id===viewHouseId);viewHouseId=detectedHouses[(idx+1)%detectedHouses.length].id;renderHousing();}
 function toggleHousing(force){const panel=document.getElementById('housingPanel');const open=typeof force==='boolean'?force:panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);if(open)renderHousing();}
-function saveWorld(){if(!gameStarted)return;try{const data={version:3,seed,terrain,objects,structures,enemies,groundDrops,terrainBlocks:[...terrainBlocks],minedTerrain:[...minedTerrain],player,inv,tools,day,time,craftedCounts,bagSlots,hotbarSlots,activeHotbar};localStorage.setItem('wildernessSaveV3',JSON.stringify(data));}catch(e){console.warn('Save failed',e);}}
-function loadWorld(){try{const raw=localStorage.getItem('wildernessSaveV3')||localStorage.getItem('wildernessSaveV2');if(!raw)return false;const d=JSON.parse(raw);if(![2,3].includes(d.version)||!Array.isArray(d.terrain)||d.terrain.length!==WORLD_TILES)return false;seed=d.seed;terrain=d.terrain;objects=d.objects||[];structures=d.structures||[];enemies=d.enemies||[];groundDrops=d.groundDrops||[];terrainBlocks=new Map(d.terrainBlocks||[]);minedTerrain=new Set(d.minedTerrain||[]);Object.assign(player,d.player||{});Object.assign(inv,d.inv||{});Object.assign(tools,d.tools||{});day=d.day||1;time=d.time||480;craftedCounts=d.craftedCounts||{};bagSlots=Array.isArray(d.bagSlots)?d.bagSlots.slice():Array(24).fill(null);while(bagSlots.length<24)bagSlots.push(null);hotbarSlots=Array.isArray(d.hotbarSlots)?d.hotbarSlots.slice(0,8):Array(8).fill(null);while(hotbarSlots.length<8)hotbarSlots.push(null);activeHotbar=Number.isInteger(d.activeHotbar)?d.activeHotbar:0;return true;}catch(e){return false;}}
+function saveWorld(){if(!gameStarted)return;try{const data={version:4,seed,terrain,objects,structures,enemies,groundDrops,terrainBlocks:[...terrainBlocks],minedTerrain:[...minedTerrain],player,inv,tools,day,time,craftedCounts,bagSlots,hotbarSlots,activeHotbar,worldSettings};localStorage.setItem('wildernessSaveV4',JSON.stringify(data));}catch(e){console.warn('Save failed',e);}}
+function loadWorld(){try{const raw=localStorage.getItem('wildernessSaveV4')||localStorage.getItem('wildernessSaveV3')||localStorage.getItem('wildernessSaveV2');if(!raw)return false;const d=JSON.parse(raw);if(![2,3,4].includes(d.version)||!Array.isArray(d.terrain)||d.terrain.length!==WORLD_TILES)return false;seed=d.seed;terrain=d.terrain;objects=d.objects||[];structures=d.structures||[];enemies=d.enemies||[];groundDrops=d.groundDrops||[];terrainBlocks=new Map(d.terrainBlocks||[]);minedTerrain=new Set(d.minedTerrain||[]);Object.assign(player,d.player||{});Object.assign(inv,d.inv||{});Object.assign(tools,d.tools||{});day=d.day||1;time=d.time||480;craftedCounts=d.craftedCounts||{};bagSlots=Array.isArray(d.bagSlots)?d.bagSlots.slice():Array(24).fill(null);while(bagSlots.length<24)bagSlots.push(null);hotbarSlots=Array.isArray(d.hotbarSlots)?d.hotbarSlots.slice(0,8):Array(8).fill(null);while(hotbarSlots.length<8)hotbarSlots.push(null);activeHotbar=Number.isInteger(d.activeHotbar)?d.activeHotbar:0;worldSettings={weightLimits:true,structuralCollapse:true,automaticFelling:true,...(d.worldSettings||{})};pendingWorldSettings={...worldSettings};return true;}catch(e){return false;}}
 function interactFurniture(){
  const px=player.x+player.w/2,py=player.y+player.h/2;const near=structures.filter(s=>Math.abs(s.x+16-px)<58&&Math.abs(s.cellY+16-py)<65).sort((a,b)=>Math.abs(a.x+16-px)-Math.abs(b.x+16-px))[0];
  if(!near){show('Nothing nearby to interact with.');return;}
@@ -843,7 +963,7 @@ function interactFurniture(){
  if(near.type==='chair'){if(currentHouse()){player.stamina=Math.min(100,player.stamina+28);show('You rest in your chair. Stamina restored.');}else show('Furniture bonuses work inside a recognised home.');}
  else if(near.type==='bed'){if(currentHouse()){player.health=Math.min(100,player.health+18);player.stamina=100;show('You rest in your bed. Health and stamina restored.');}else show('The bed is not inside a recognised home.');}
  else if(near.type==='table'){if(currentHouse()&&inv.food>0){inv.food--;player.hunger=Math.min(100,player.hunger+60);player.health=Math.min(100,player.health+5);show('You enjoy a meal at home.');}else show('A meal at home needs cooked food and a recognised house.');}
- else if(near.type==='bench')show('Carpentry bench ready. Bench recipes are unlocked.');else show('A useful part of your home.');
+ else if(near.type==='bench'||near.type==='fire'){activeCraftStation=near.type;toggleInventory(true);show(`${near.type==='bench'?'Carpentry Bench':'Campfire'}: all recipes are listed, with workstation and material requirements.`);}else show('A useful part of your home.');
  updateUI();saveWorld();
 }
 
@@ -1009,32 +1129,26 @@ function update(dt){
  // Survival
  time+=dt*4;
  if(time>=1440){time-=1440;day++;}
- player.hunger=Math.max(0,player.hunger-dt*.48);
- if(player.hunger<=0)player.health-=dt*2;
- else if(player.hunger>85&&player.health<100)
-  player.health=Math.min(100,player.health+dt*.18);
+ // Survival is deliberately slower so players have time to explore and prepare.
+ player.hunger=Math.max(0,player.hunger-dt*.12);
+ if(player.hunger<=0)player.health-=dt*.45;
+ else if(player.hunger>75&&player.health<100)
+  player.health=Math.min(100,player.health+dt*.22);
 
  if(player.stamina<=0&&moving)player.vx*=.8;
 
- // Enemies
+ // Wildlife: rabbits and deer wander, flee when approached; wolves hunt at night.
  let night=time>1100||time<350;
  enemies.forEach(e=>{
-  let dist=player.x-e.x;
-  if(night&&Math.abs(dist)<450){
-   e.vx=Math.sign(dist)*65;
+  const type=e.type||"wolf",dist=player.x-e.x,absolute=Math.abs(dist);
+  if(type==="rabbit"||type==="deer"){
+   if(absolute<(type==="deer"?190:145)){e.vx=(dist>=0?-1:1)*(type==="deer"?115:145);e.dir=Math.sign(e.vx);}
+   else{e.vx=Math.sin(time*.025+e.x*.02)*22;e.dir=Math.sign(e.vx)||e.dir||1;}
    e.x+=e.vx*dt;
-   if(Math.abs(dist)<35){
-    e.attack-=dt;
-    if(e.attack<=0){
-     player.health-=7;
-     e.attack=1.4;
-     show("A creature attacks you!");
-    }
-   }
-  }else{
-   e.vx=0;
-   e.attack=0;
-  }
+  }else if(night&&absolute<500){
+   e.vx=Math.sign(dist)*72;e.x+=e.vx*dt;
+   if(absolute<36){e.attack-=dt;if(e.attack<=0){player.health-=4;e.attack=2.0;show("A wolf attacks you!");}}
+  }else{e.vx=0;e.attack=0;}
  });
 
  attackCooldown=Math.max(0,attackCooldown-dt);
@@ -1046,7 +1160,9 @@ function update(dt){
   document.getElementById("overlay").classList.remove("hidden");
   document.querySelector("#menu h1").textContent="YOU PERISHED";
   document.querySelector("#menu p").textContent="The wilderness has claimed you. Start a new world and try again.";
-  document.querySelector("#menu button").textContent="NEW WORLD";
+  document.getElementById("menu").classList.remove("hidden");
+  document.getElementById("settingsPanel").classList.add("hidden");
+  document.getElementById("menu-actions").innerHTML='<button onclick="openNewWorldSettings()">NEW WORLD</button>';
  }
 
  camera.x=player.x+player.w/2-W/2;
@@ -1074,18 +1190,18 @@ function update(dt){
 
 // Drawing helpers
 function drawTree(x,y){
- // Larger, more prominent mature trees. The same scale is used by the hitbox below.
- ctx.save();ctx.translate(x,y);ctx.scale(1.55,1.55);
- ctx.fillStyle="#51351f";ctx.fillRect(10,-55,14,55);
- ctx.fillStyle="#805332";ctx.fillRect(13,-53,8,51);
- ctx.fillStyle="#a97745";ctx.fillRect(15,-48,3,40);
+ // Broad canopy with a tall, clearly visible trunk. Leaves are decorative, never targetable.
+ ctx.save();ctx.translate(x,y);ctx.scale(1.9,1.9);
+ ctx.fillStyle="#51351f";ctx.fillRect(10,-70,14,70);
+ ctx.fillStyle="#805332";ctx.fillRect(13,-68,8,66);
+ ctx.fillStyle="#a97745";ctx.fillRect(15,-62,3,52);
  ctx.strokeStyle="#3d2a1d";ctx.lineWidth=2;
- ctx.beginPath();ctx.moveTo(12,-39);ctx.lineTo(11,-20);ctx.moveTo(22,-33);ctx.lineTo(21,-12);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(12,-50);ctx.lineTo(11,-25);ctx.moveTo(22,-43);ctx.lineTo(21,-16);ctx.stroke();
  ctx.fillStyle="#51351f";ctx.beginPath();ctx.moveTo(12,-5);ctx.lineTo(3,0);ctx.lineTo(12,-2);ctx.moveTo(22,-5);ctx.lineTo(31,0);ctx.lineTo(22,-2);ctx.fill();
- ctx.fillStyle="#173f2a";ctx.beginPath();ctx.arc(17,-75,31,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#24613a";ctx.beginPath();ctx.arc(1,-62,21,0,Math.PI*2);ctx.arc(34,-61,21,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#347b45";ctx.beginPath();ctx.arc(17,-88,20,0,Math.PI*2);ctx.fill();
- ctx.fillStyle="#559653";ctx.beginPath();ctx.arc(10,-88,8,0,Math.PI*2);ctx.arc(27,-70,7,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#173f2a";ctx.beginPath();ctx.arc(17,-95,36,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#24613a";ctx.beginPath();ctx.arc(-2,-78,25,0,Math.PI*2);ctx.arc(37,-78,25,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#347b45";ctx.beginPath();ctx.arc(17,-111,24,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#559653";ctx.beginPath();ctx.arc(8,-111,9,0,Math.PI*2);ctx.arc(29,-85,8,0,Math.PI*2);ctx.fill();
  ctx.restore();
 }
 
@@ -1381,17 +1497,22 @@ function draw(){
   }
  }
 
- // Creatures
+ // Distinct wildlife silhouettes
  for(let e of enemies){
-  let x=e.x-camera.x,y=e.y-camera.y;
-  ctx.fillStyle=night?"#aab0a5":"#61775c";
-  ctx.fillRect(x,y,e.w,e.h);
-  ctx.fillStyle="#f45";
-  ctx.fillRect(x+5,y+7,4,4);
-  ctx.fillRect(x+18,y+7,4,4);
-  ctx.fillStyle="#28342a";
-  ctx.fillRect(x+3,y+24,6,4);
-  ctx.fillRect(x+18,y+24,6,4);
+  const x=e.x-camera.x,y=e.y-camera.y,type=e.type||"wolf";
+  ctx.save();
+  if(type==="deer"){
+   ctx.fillStyle="#a97848";ctx.fillRect(x+5,y+13,28,17);ctx.fillRect(x+27,y+3,10,16);
+   ctx.fillStyle="#80532f";ctx.fillRect(x+9,y+27,4,15);ctx.fillRect(x+28,y+27,4,15);
+   ctx.strokeStyle="#d7c39a";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+31,y+5);ctx.lineTo(x+27,y-5);ctx.lineTo(x+23,y-8);ctx.moveTo(x+33,y+5);ctx.lineTo(x+37,y-5);ctx.lineTo(x+41,y-8);ctx.stroke();
+   ctx.fillStyle="#171713";ctx.fillRect(x+33,y+7,2,2);
+  }else if(type==="rabbit"){
+   ctx.fillStyle="#b8b2a2";ctx.beginPath();ctx.ellipse(x+12,y+15,11,7,0,0,Math.PI*2);ctx.fill();ctx.fillRect(x+15,y-1,4,13);ctx.fillRect(x+21,y,4,12);ctx.fillStyle="#f0d5d5";ctx.fillRect(x+17,y+3,2,7);ctx.fillStyle="#222";ctx.fillRect(x+20,y+10,2,2);
+  }else{
+   ctx.fillStyle=night?"#aab0a5":"#61775c";ctx.fillRect(x,y+5,e.w,e.h-7);ctx.fillRect(x+e.w-9,y,e.w>28?13:10,13);
+   ctx.fillStyle="#f45";ctx.fillRect(x+e.w-6,y+4,3,3);ctx.fillStyle="#28342a";ctx.fillRect(x+4,y+e.h-5,6,5);ctx.fillRect(x+e.w-8,y+e.h-5,6,5);
+  }
+  ctx.restore();
  }
 
  // Collectible resource drops: the same icon as the inventory, scaled down and softly glowing.
@@ -1445,7 +1566,7 @@ function draw(){
   if(target&&target.kind==="object"){
    const o=target.ref;let bx=o.x-camera.x,by=o.y-camera.y-36;
    ctx.strokeStyle=toolIsCorrect(o.type)?"#ffe36b":"#e45b5b";ctx.lineWidth=2;
-   if(o.type==="tree")ctx.strokeRect(bx-32,o.y-camera.y-142,118,144);else ctx.strokeRect(bx-4,by,44,44);
+   if(o.type==="tree")ctx.strokeRect(bx+18,o.y-camera.y-136,28,139);else ctx.strokeRect(bx-4,by,44,44);
   }else{
    ctx.strokeStyle=target?"#ffe36b":"rgba(255,255,255,.7)";ctx.lineWidth=2;
    ctx.strokeRect(sx,sy,TILE,TILE);
@@ -1487,6 +1608,7 @@ function placeSelectedAt(point){
  // Resource blocks can only be placed into an empty tile, not over existing terrain.
  if(blockItem&&solidWorldCell(Math.floor(cell.x/TILE),Math.floor(cell.y/TILE))){show("You can only place a block into an empty space.");return false;}
  structures.push({x:cell.x,y:surfaceAt(cell.x),cellY:cell.y,type:worldType,layer,hp:1,sourceItem:id});
+ checkStructuralIntegrity();
  setItemCount(id,itemCount(id)-1);
  if(itemCount(id)<=0)hotbarSlots[activeHotbar]=null;
  updateUI();detectHouses();saveWorld();return true;
@@ -1521,6 +1643,12 @@ canvas.addEventListener("mousemove",e=>{
  }
 });
 canvas.addEventListener("mousedown",e=>{
+ if(e.button===2){
+  if(!gameStarted||dead||!document.getElementById("inventory").classList.contains("hidden"))return;
+  e.preventDefault();
+  eatSelectedItem();
+  return;
+ }
  if(e.button!==0)return;
  if(!gameStarted||dead||!document.getElementById("inventory").classList.contains("hidden"))return;
  e.preventDefault();
@@ -1604,6 +1732,7 @@ window.addEventListener("keyup",e=>{
 toggleInventory(false);
 toggleHousing(false);
 document.getElementById("chestPanel").classList.add("hidden");
+document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";
 window.addEventListener("beforeunload",saveWorld);
 updateUI();
 requestAnimationFrame(loop);
