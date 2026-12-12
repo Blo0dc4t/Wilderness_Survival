@@ -2821,51 +2821,19 @@
       if(dropThrough){player.y+=3;player.vy=Math.max(110,player.vy);player.ground=false;}
       const previousX = player.x;
       const wantedX = Math.max(0, Math.min(WORLD_WIDTH - player.w, player.x + player.vx * dt));
-      if (wantedX > previousX) {
-        const firstCol = Math.floor((previousX + player.w - 0.001) / TILE) + 1;
-        const lastCol = Math.floor((wantedX + player.w - 0.001) / TILE);
-        let wallX = null;
-        for (let col = firstCol; col <= lastCol; col++) {
-          if (col < 0 || col >= WORLD_TILES) continue;
-          const topRow = Math.floor((player.y + 2) / TILE);
-          const bottomRow = Math.floor((player.y + player.h - 2) / TILE);
-          for (let row = topRow; row <= bottomRow; row++) {
-            if (solidWorldCell(col, row) || triangleSolidAt(wantedX+player.w-1,(row*TILE+player.y+player.h)/2)) {
-              wallX = col * TILE - player.w;
-              break;
-            }
-          }
-          if (wallX !== null) break;
-        }
-        player.x = wallX === null ? wantedX : Math.min(wantedX, wallX);
-        if (wallX !== null) player.vx = 0;
-      } else if (wantedX < previousX) {
-        const firstCol = Math.floor(previousX / TILE) - 1;
-        const lastCol = Math.floor(wantedX / TILE);
-        let wallX = null;
-        for (let col = firstCol; col >= lastCol; col--) {
-          if (col < 0 || col >= WORLD_TILES) continue;
-          const topRow = Math.floor((player.y + 2) / TILE);
-          const bottomRow = Math.floor((player.y + player.h - 2) / TILE);
-          for (let row = topRow; row <= bottomRow; row++) {
-            if (solidWorldCell(col, row) || triangleSolidAt(wantedX+1,(row*TILE+player.y+player.h)/2)) {
-              wallX = (col + 1) * TILE;
-              break;
-            }
-          }
-          if (wallX !== null) break;
-        }
-        player.x = wallX === null ? wantedX : Math.max(wantedX, wallX);
-        if (wallX !== null) player.vx = 0;
-      } else {
-        player.x = wantedX;
-      }
+      if(wantedX!==previousX){
+        if(!actorOverlapsSolid(wantedX,player.y,player.w,player.h))player.x=wantedX;
+        else{let clear=previousX,blocked=wantedX;for(let n=0;n<12;n++){const mid=(clear+blocked)/2;if(actorOverlapsSolid(mid,player.y,player.w,player.h))blocked=mid;else clear=mid;}player.x=clear;player.vx=0;}
+      }else player.x=wantedX;
 
-      const previousBottom = player.y + player.h;
-      const nextY = player.y + player.vy * dt;
-      const nextBottom = nextY + player.h;
-      player.y = nextY;
-      player.ground = false;
+      const previousY=player.y,previousBottom=player.y+player.h;
+      const nextY=player.y+player.vy*dt,nextBottom=nextY+player.h;
+      player.y=nextY;player.ground=false;
+      if(actorOverlapsSolid(player.x,player.y,player.w,player.h)){
+        let clear=previousY,blocked=nextY;
+        for(let n=0;n<12;n++){const mid=(clear+blocked)/2;if(actorOverlapsSolid(player.x,mid,player.w,player.h))blocked=mid;else clear=mid;}
+        player.y=clear;player.vy=0;
+      }
       if (player.vy >= 0) {
         const firstRow = Math.max(0, Math.floor(previousBottom / TILE));
         const lastRow = Math.floor((nextBottom - 0.001) / TILE);
