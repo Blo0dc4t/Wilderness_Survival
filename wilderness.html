@@ -1497,7 +1497,7 @@
       chair: `<path d="M15 9H49V37H15Z" fill="#99633a" stroke="#56351f" stroke-width="3"/><path d="M12 36H52V44H12Z" fill="#b17a48" stroke="#56351f" stroke-width="3"/><path d="M16 44V61M48 44V61" stroke="#704322" stroke-width="5"/>`,
       table: `<path d="M5 24H59V34H5Z" fill="#99633a" stroke="#56351f" stroke-width="3"/><path d="M13 34H20V59H13ZM44 34H51V59H44Z" fill="#704322"/>`,
       plant: `<path d="M17 37H47L43 59H21Z" fill="#9a6032" stroke="#56351f" stroke-width="3"/><path d="M32 38V14M31 27Q9 25 13 8Q29 8 31 27M33 30Q55 27 51 10Q36 10 33 30" fill="#4f9b54" stroke="#28613a" stroke-width="3"/>`,
-      plank: `<path d="M7 9H52L58 14V23H13L7 18Z" fill="#d7b17a" stroke="#76502f" stroke-width="3" stroke-linejoin="round"/><path d="M13 14H58V23H13Z" fill="#bd8b53"/><path d="M7 24H52L58 29V38H13L7 33Z" fill="#e2c18b" stroke="#76502f" stroke-width="3" stroke-linejoin="round"/><path d="M13 29H58V38H13Z" fill="#c99b63"/><path d="M7 39H52L58 44V53H13L7 48Z" fill="#c99a60" stroke="#76502f" stroke-width="3" stroke-linejoin="round"/><path d="M13 44H58V53H13Z" fill="#ad7946"/><path d="M18 18H43M18 33H46M18 48H39" stroke="#efd4a4" stroke-width="2" stroke-linecap="round"/>`,
+      plank: `<rect x="0" y="0" width="64" height="64" fill="#bd8b53" stroke="#684326" stroke-width="3"/><path d="M2 2H62V20H2Z" fill="#e2c18b"/><path d="M2 22H62V42H2Z" fill="#d3a66f"/><path d="M2 44H62V62H2Z" fill="#bd8b53"/><path d="M2 21H62M2 43H62" stroke="#76502f" stroke-width="3"/><path d="M7 7H57M7 28H57M7 50H57" stroke="#f0d5a5" stroke-width="2" stroke-linecap="round"/><path d="M13 11h8m18 0h10M20 33h9m12 0h12M9 55h10m21 0h13" stroke="#9a673d" stroke-width="2" stroke-linecap="round"/>`,
       woodBlock: `<rect x="5" y="5" width="54" height="54" fill="#99653c" stroke="#4c321f" stroke-width="3"/><path d="M11 19H53M11 34H53M11 49H53" stroke="#c08b53" stroke-width="3"/>`,
       triangle: `<path d="M7 57 57 57 57 7Z" fill="#c69a63" stroke="#563b26" stroke-width="4"/><path d="M17 52 52 17M28 57 57 28" stroke="#e0bb86" stroke-width="3"/>`
     };
@@ -1941,6 +1941,35 @@
       return ({ wall: 2, supportWall: 2, stoneWall: 4, woodBlock: 2, plank: 2, triangle: 2, stone: 3, dirt: 2, floor: 2, plankFloor: 1, stoneFloor: 4, roof: 1, stoneRoof: 3, door: 2 }[st.type] || 1);
     }
 
+    function placementWouldOverload(point) {
+      if (!worldSettings.weightLimits) return false;
+      const id = selectedItem();
+      const worldType = id === "wood" ? "woodBlock" : id;
+      const cell = worldCell(point);
+      const candidate = { x: cell.x, cellY: cell.y, type: worldType };
+      if (!structuralType(candidate)) return false;
+      const pieces = structures.filter(structuralType).concat(candidate);
+      const byCell = new Map(pieces.map(st => [Math.round(st.x / TILE) + ":" + Math.round(st.cellY / TILE), st]));
+      const component = [], queue = [candidate], visited = new Set();
+      const candidateKey = Math.round(candidate.x / TILE) + ":" + Math.round(candidate.cellY / TILE);
+      visited.add(candidateKey);
+      const anchors = [];
+      while (queue.length) {
+        const st = queue.shift(), col = Math.round(st.x / TILE), row = Math.round(st.cellY / TILE);
+        component.push(st);
+        const below = byCell.get((col) + ":" + (row + 1));
+        const grounded = row + 1 >= terrain[Math.max(0, Math.min(WORLD_TILES - 1, col))] || (!below && terrainSolidAt(st.x + 16, st.cellY + 33));
+        if (grounded) anchors.push(st);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const key = (col + dx) + ":" + (row + dy), next = byCell.get(key);
+          if (next && !visited.has(key)) { visited.add(key); queue.push(next); }
+        }
+      }
+      const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
+      const supportCapacity = anchors.reduce((n, st) => n + ({ stone: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneWall: 60, floor: 24, plankFloor: 24, stoneFloor: 48, stoneRoof: 20, door: 20 }[st.type] || 20), 0);
+      return anchors.length > 0 && totalWeight > supportCapacity;
+    }
+
     function checkStructuralIntegrity() {
       if (!worldSettings.structuralCollapse && !worldSettings.weightLimits) return;
       const pieces = structures.filter(structuralType);
@@ -1967,7 +1996,7 @@
           }
         }
         const totalWeight = component.reduce((n, st) => n + structureWeight(st), 0);
-        const supportCapacity = anchors.reduce((n, st) => n + ({ stone: 24, dirt: 8, woodBlock: 14, plank: 14, supportWall: 18, stoneWall: 30, floor: 12, plankFloor: 12, stoneFloor: 24, stoneRoof: 10, door: 10 }[st.type] || 10), 0);
+        const supportCapacity = anchors.reduce((n, st) => n + ({ stone: 48, dirt: 16, woodBlock: 28, plank: 28, supportWall: 36, stoneWall: 60, floor: 24, plankFloor: 24, stoneFloor: 48, stoneRoof: 20, door: 20 }[st.type] || 20), 0);
         const unsupported = worldSettings.structuralCollapse && anchors.length === 0;
         const overloaded = worldSettings.weightLimits && anchors.length > 0 && totalWeight > supportCapacity;
         if (unsupported || overloaded) {
@@ -3805,17 +3834,25 @@
           ctx.lineWidth = 2;
           ctx.strokeRect(sx, sy, TILE, TILE);
         }
+        if (mouseAction.button !== 2 && isPlaceableItem(selectedItem()) && itemCount(selectedItem()) > 0) {
+          const valid = placementValid({ x: cell.x + TILE / 2, y: cell.y + TILE / 2 });
+          ctx.fillStyle = valid ? "rgba(80,220,120,.24)" : "rgba(230,70,70,.32)";
+          ctx.fillRect(sx, sy, TILE, TILE);
+          ctx.strokeStyle = valid ? "#62e28a" : "#f06b6b";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sx, sy, TILE, TILE);
+        }
         if (mouseAction.button === 0 && target && miningProgress > 0) {
           ctx.fillStyle = "#161616";
           ctx.fillRect(sx, sy - 9, TILE, 5);
           ctx.fillStyle = "#f0cf54";
           ctx.fillRect(sx, sy - 9, TILE * miningProgress, 5);
         }
-        if (mouseAction.button === 2 && isPlaceableItem(selectedItem()) && mouseAction.dragCells.length > 1) {
+        if (mouseAction.button === 2 && isPlaceableItem(selectedItem()) && mouseAction.dragCells.length > 0) {
           for (const c of mouseAction.dragCells) {
             const px = c.x - camera.x, py = c.y - camera.y;
             const valid = placementValid({ x: c.x + 16, y: c.y + 16 });
-            ctx.fillStyle = valid ? "rgba(80,220,120,.28)" : "rgba(230,70,70,.28)";
+            ctx.fillStyle = valid ? "rgba(80,220,120,.28)" : "rgba(230,70,70,.34)";
             ctx.fillRect(px, py, TILE, TILE);
             ctx.strokeStyle = valid ? "#62e28a" : "#f06b6b";
             ctx.strokeRect(px, py, TILE, TILE);
@@ -3907,7 +3944,7 @@
       const occupied = structures.some(st => st.x === c.x && st.cellY === c.y && (st.layer || "foreground") === layer);
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
-      return !occupied && empty && canReach(point);
+      return !occupied && empty && canReach(point) && !placementWouldOverload(point);
     }
 
     function cellKey(c) {
@@ -3948,7 +3985,12 @@
       mouseLastMoved = performance.now();
       if (mouseAction.button === 2 && isPlaceableItem(selectedItem())) {
         const c = worldCell(mouseWorld), k = cellKey(c);
-        if (!mouseAction.dragCells.some(v => cellKey(v) === k)) mouseAction.dragCells.push(c);
+        if (mouseAction.lastCell !== k) {
+          const existing = mouseAction.dragCells.findIndex(v => cellKey(v) === k);
+          if (existing >= 0) mouseAction.dragCells.splice(existing, 1);
+          else mouseAction.dragCells.push(c);
+          mouseAction.lastCell = k;
+        }
       }
     });
 
@@ -3963,6 +4005,7 @@
       if (e.button === 2) {
         const c = worldCell(mouseWorld);
         mouseAction.dragCells.push(c);
+        mouseAction.lastCell = cellKey(c);
       } else {
         miningTarget = getDigTarget(mouseWorld);
         miningProgress = 0;
