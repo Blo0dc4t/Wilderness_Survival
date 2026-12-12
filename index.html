@@ -3974,6 +3974,15 @@
       return { x: e.clientX - r.left + camera.x, y: e.clientY - r.top + camera.y };
     }
 
+    function hasBackgroundWallAt(cellX, cellY) {
+      return structures.some(st =>
+        st.x === cellX &&
+        st.cellY === cellY &&
+        ["wall", "supportWall", "stoneWall"].includes(st.type) &&
+        ((st.layer || "background") === "background")
+      );
+    }
+
     function placementLayer(id) {
       if (["wall", "supportWall", "stoneWall"].includes(id)) return "background";
       if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id)) return "decoration";
@@ -3999,7 +4008,7 @@
         show("You can only place a block into an empty space.");
         return false;
       }
-      const hasBackgroundWall = structures.some(st => st.x === cell.x && st.cellY === cell.y && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
+      const hasBackgroundWall = hasBackgroundWallAt(cell.x, cell.y);
       if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id) && !hasBackgroundWall) {
         show("Place a background wall behind this item first."); return false;
       }
@@ -4025,7 +4034,7 @@
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE) || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const blockItem = ["dirt", "stone", "wood", "plank", "triangle"].includes(id);
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
-      const hasBackgroundWall = structures.some(st => st.x === c.x && st.cellY === c.y && st.layer === "background" && ["wall", "supportWall", "stoneWall"].includes(st.type));
+      const hasBackgroundWall = hasBackgroundWallAt(c.x, c.y);
       const needsBackground = ["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "door"].includes(id);
       return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point) && (!needsBackground || hasBackgroundWall);
     }
