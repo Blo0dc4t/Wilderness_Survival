@@ -1568,9 +1568,9 @@
         const leafX = s.hingeLeft ? x + 2 : x + 16;
         ctx.save();
         if (s.open) {
-          const openX = s.hingeLeft ? x + 2 : x + 15;
-          ctx.fillStyle = "#5a3b27"; ctx.fillRect(openX, y - 64, 30, 64);
-          ctx.strokeStyle = "#d9b16d"; ctx.lineWidth = 2; ctx.strokeRect(openX, y - 64, 30, 64);
+          const openX = x;
+          ctx.fillStyle = "#5a3b27"; ctx.fillRect(openX, y - 64, TILE, 64);
+          ctx.strokeStyle = "#d9b16d"; ctx.lineWidth = 2; ctx.strokeRect(openX, y - 64, TILE, 64);
         } else {
           ctx.fillStyle = "#754a2d"; ctx.fillRect(x + 1, y - 64, 30, 64);
           ctx.fillStyle = "#d9b16d"; ctx.fillRect(s.hingeLeft ? x + 25 : x + 5, y - 59, 2, 52);
