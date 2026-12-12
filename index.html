@@ -3285,54 +3285,62 @@
       let end = Math.min(WORLD_TILES, Math.ceil((camera.x + W) / TILE) + 1);
 
       for (let x = start; x < end; x++) {
-        const surfaceRow = terrain[x], sx = Math.floor(sx), sxNext = Math.floor((x + 1) * TILE - camera.x), surfaceY = Math.floor(surfaceRow * TILE - camera.y);
+        const surfaceRow = terrain[x];
+        const sx = Math.floor(x * TILE - camera.x);
+        const sxNext = Math.floor((x + 1) * TILE - camera.x);
+        const surfaceY = Math.floor(surfaceRow * TILE - camera.y);
         for (let row = surfaceRow; row < Math.ceil((camera.y + H) / TILE) + 1; row++) {
           const key = x + ":" + row;
           if (minedTerrain.has(key)) continue;
-          const depth = row - surfaceRow, gy = Math.floor(row * TILE - camera.y), gyNext = Math.floor((row + 1) * TILE - camera.y);
+          const depth = row - surfaceRow;
+          const gy = Math.floor(row * TILE - camera.y);
+          const gyNext = Math.floor((row + 1) * TILE - camera.y);
+          const tileWidth = sxNext - sx;
+          const tileHeight = gyNext - gy;
           let block = terrainBlocks.get(key);
           const strata = noise2D(x * .075, row * .11);
           const type = block?.type || ((depth > 4 + (strata - .5) * 3) ? "stone" : "dirt");
           if (type === "stone") {
             ctx.fillStyle = "#687078";
-            ctx.fillRect(x * TILE - camera.x, gy, TILE, TILE);
+            ctx.fillRect(sx, gy, tileWidth, tileHeight);
             ctx.fillStyle = "#858d92";
-            ctx.fillRect(x * TILE - camera.x + 5, gy + 7, 5, 4);
-            ctx.fillRect(x * TILE - camera.x + 20, gy + 21, 7, 4);
+            ctx.fillRect(sx + 5, gy + 7, 5, 4);
+            ctx.fillRect(sx + 20, gy + 21, 7, 4);
             if (Math.hypot((x * TILE + TILE / 2 - (player.x + player.w / 2)) / 170, (row * TILE + TILE / 2 - (player.y + player.h / 2)) / 145) <= 1) {
-              ctx.strokeStyle = "#4d555b"; ctx.strokeRect(x * TILE - camera.x, gy, TILE, TILE);
+              ctx.strokeStyle = "#4d555b";
+              ctx.strokeRect(sx + .5, gy + .5, tileWidth - 1, tileHeight - 1);
             }
           } else {
             ctx.fillStyle = "#79583a";
-            ctx.fillRect(x * TILE - camera.x, gy, TILE, TILE);
+            ctx.fillRect(sx, gy, tileWidth, tileHeight);
             ctx.fillStyle = "#8d6948";
-            ctx.fillRect(x * TILE - camera.x + 5, gy + 8, 4, 3);
-            ctx.fillRect(x * TILE - camera.x + 21, gy + 22, 5, 3);
+            ctx.fillRect(sx + 5, gy + 8, 4, 3);
+            ctx.fillRect(sx + 21, gy + 22, 5, 3);
             if (Math.hypot((x * TILE + TILE / 2 - (player.x + player.w / 2)) / 170, (row * TILE + TILE / 2 - (player.y + player.h / 2)) / 145) <= 1) {
-              ctx.strokeStyle = "#62462f"; ctx.strokeRect(x * TILE - camera.x, gy, TILE, TILE);
+              ctx.strokeStyle = "#62462f";
+              ctx.strokeRect(sx + .5, gy + .5, tileWidth - 1, tileHeight - 1);
             }
           }
         }
         if (!minedTerrain.has(x + ":" + surfaceRow)) {
           ctx.fillStyle = "#568e48";
-          ctx.fillRect(x * TILE - camera.x, surfaceY, TILE, 8);
+          ctx.fillRect(sx, surfaceY, sxNext - sx, 8);
           ctx.fillStyle = "#4b773e";
           for (let j = 0; j < 4; j++) {
-            ctx.fillRect(x * TILE - camera.x + rand(x * 9 + j) * 28, surfaceY + 15 + rand(x * 5 + j) * 70, 3, 3);
+            ctx.fillRect(sx + rand(x * 9 + j) * 28, surfaceY + 15 + rand(x * 5 + j) * 70, 3, 3);
           }
           if (rand(x * 4.3) > .45) {
             ctx.strokeStyle = "#72a958";
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(x * TILE - camera.x + 14, surfaceY + 3);
-            ctx.lineTo(x * TILE - camera.x + 10, surfaceY - 5);
-            ctx.moveTo(x * TILE - camera.x + 17, surfaceY + 3);
-            ctx.lineTo(x * TILE - camera.x + 22, surfaceY - 7);
+            ctx.moveTo(sx + 14, surfaceY + 3);
+            ctx.lineTo(sx + 10, surfaceY - 5);
+            ctx.moveTo(sx + 17, surfaceY + 3);
+            ctx.lineTo(sx + 22, surfaceY - 7);
             ctx.stroke();
           }
         }
       }
-
       // Ground decorations
       for (let x = start; x < end; x++) {
         let y = terrain[x] * TILE - camera.y;
