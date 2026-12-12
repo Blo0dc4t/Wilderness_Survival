@@ -1145,9 +1145,9 @@
       return structures.find(st=>st.type==="ladder"&&Math.abs(st.x+TILE/2-cx)<22&&cy>=st.cellY-TILE&&cy<=st.cellY+TILE*2);
     }
     function triangleSolidAt(worldX,worldY){
-      for(const st of structures){if(st.type!=="triangle"&&st.type!=="stoneBrickTriangle")continue;const lx=worldX-st.x,ly=worldY-st.cellY;if(lx<0||ly<0||lx>=TILE||ly>=TILE)continue;const r=((st.rotation||0)%4+4)%4;const u=r===0?lx:r===1?TILE-ly:r===2?TILE-lx:ly;const v=r===0?ly:r===1?lx:r===2?TILE-ly:TILE-lx;if(u+v>=TILE)return true;}return false;
+      for(const st of structures){if(st.type!=="triangle"&&st.type!=="stoneBrickTriangle")continue;const lx=worldX-st.x,ly=worldY-st.cellY;if(lx<0||ly<0||lx>=TILE||ly>=TILE)continue;const r=((st.rotation||0)%4+4)%4;const solid=r===0?lx+ly>=TILE:r===1?ly>=lx:r===2?lx+ly<=TILE:lx>=ly;if(solid)return true;}return false;
     }
-    function triangleSurfaceAt(st,worldX){const lx=Math.max(0,Math.min(TILE,worldX-st.x)),r=((st.rotation||0)%4+4)%4;if(r===0)return st.cellY+TILE-lx;if(r===2)return st.cellY+lx;return null;}
+    function triangleSurfaceAt(st,worldX){const lx=Math.max(0,Math.min(TILE,worldX-st.x)),r=((st.rotation||0)%4+4)%4;return st.cellY+((r===0||r===2)?TILE-lx:lx);}
     function actorOverlapsSolid(x,y,w,h){
       // Sample the actor footprint against opaque block pixels, including rotated triangle masks.
       for(let sy=y+1;sy<y+h-1;sy+=2)for(let sx=x+1;sx<x+w-1;sx+=2){
