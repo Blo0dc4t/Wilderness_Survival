@@ -4032,20 +4032,26 @@
         ctx.fillRect(px + 2 + shuffle, py + 19, 9, 5);
         ctx.fillRect(px + 12 - shuffle, py + 19, 9, 5);
       } else {
+        // Standing movement uses the same alternating, rhythmic motion as crouching.
+        const walking = player.ground && Math.abs(player.vx) > 8;
+        const step = walking ? Math.sin(performance.now() / 85) : 0;
+        const bodyBob = walking ? Math.abs(step) * 1.2 : 0;
         ctx.fillStyle = "#304a3c";
-        ctx.fillRect(px, py + 12, player.w, player.h - 12);
+        ctx.fillRect(px, py + 12 + bodyBob, player.w, player.h - 12 - bodyBob);
         ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(px + 3, py, 18, 18);
+        ctx.fillRect(px + 3, py + bodyBob, 18, 18);
         ctx.fillStyle = "#49392c";
-        ctx.fillRect(px + 2, py, 20, 6);
+        ctx.fillRect(px + 2, py + bodyBob, 20, 6);
         ctx.fillStyle = "#242b28";
-        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7, 4, 4);
+        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7 + bodyBob, 4, 4);
         ctx.fillStyle = "#3c3029";
-        ctx.fillRect(px + 3, py + player.h - 7, 7, 7);
-        ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
+        ctx.fillRect(px + 3 + (walking ? step * 2 : 0), py + player.h - 7 + Math.max(0, step) * 1.5, 7, 7);
+        ctx.fillRect(px + 14 - (walking ? step * 2 : 0), py + player.h - 7 + Math.max(0, -step) * 1.5, 7, 7);
       }
       for(const fx of playerActionEffects){
-        const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=fx.kind==="attack"?39:24,cx=px+player.w/2,cy=py+player.h/2;
+        // Keep the hand anchored at the same distance for mining and combat;
+        // only the swing arc differs between actions.
+        const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=24,cx=px+player.w/2,cy=py+player.h/2;
         ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.scale(.72,.72);ctx.rotate(ang+Math.PI/2);
         if(fx.kind==="attack"){
           const sword = fx.tool === "woodSword" || fx.tool === "stoneSword";
@@ -4054,8 +4060,8 @@
           if(sword){
             ctx.fillStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.strokeStyle="#49301f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(0,-41);ctx.lineTo(4,-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#80502d";ctx.fillRect(-3,-7,6,21);
           } else {
-            ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(0,-10);ctx.stroke();
-            ctx.fillStyle="#d6b77d";ctx.beginPath();ctx.arc(0,-14,7,0,Math.PI*2);ctx.fill();
+            ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,17);ctx.lineTo(0,-12);ctx.stroke();
+            ctx.fillStyle="#d6b77d";ctx.beginPath();ctx.arc(0,-16,7,0,Math.PI*2);ctx.fill();
             if(heldFood){ctx.font="14px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(itemIcons[fx.tool]||"🍖",0,-28);}
           }
         }else{
