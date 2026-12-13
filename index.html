@@ -454,6 +454,10 @@
       background: linear-gradient(145deg, #34483b, #202f26);
     }
 
+    .chest-inventory-columns { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .chest-slot-grid { grid-template-columns:repeat(4,minmax(0,1fr)); max-height:42vh; overflow:auto; padding:5px; margin-top:8px; }
+    .chest-slot-grid .slot { min-height:70px; }
+    .stack-selection-info { color:#f0d99c; font-size:12px; padding:8px 4px 0; min-height:22px; }
     #bagSlots {
       margin: 0 0 0;
       max-height: 34vh;
@@ -876,13 +880,17 @@
       <section class="inventory-section" id="craftingSection">
         <div class="inventory-section-head">
           <div>
-            <div class="section-label">⚒ CRAFTING WORKBENCH</div>
+            <div class="section-label" id="inventoryPrimaryTitle">⚒ CRAFTING WORKBENCH</div>
             <div class="section-hint">All recipes are listed. Locked recipes explain missing materials or the workstation required. Select a recipe, then an inventory slot to craft.</div>
           </div>
           <input id="craftSearch" type="search" placeholder="⌕  Search recipes..." oninput="renderRecipes()" aria-label="Search crafting recipes">
         </div>
         <div id="recipes"></div>
         <div id="queueInfo">Choose a recipe to begin crafting.</div>
+      </section>
+      <section class="inventory-section" id="chestStorageSection" style="display:none">
+        <div class="inventory-section-head"><div><div class="section-label" id="chestStorageTitle">📦 CHEST STORAGE</div><div class="section-hint">Drag items between inventories or shift-click to transfer. Scroll over an item to select a quantity.</div></div><div class="section-hint" id="chestCapacity"></div></div>
+        <div class="chest-inventory-columns"><div><div class="section-label">YOUR INVENTORY</div><div id="chestPlayerSlots" class="slot-grid chest-slot-grid"></div></div><div><div class="section-label">CHEST INVENTORY</div><div id="chestSlots" class="slot-grid chest-slot-grid"></div></div></div>
       </section>
       <section class="inventory-section" id="storageSection">
         <div class="inventory-section-head">
@@ -892,7 +900,7 @@
           </div>
           <div class="section-hint">Drag an item onto the hotbar at the bottom to equip it.</div>
         </div>
-        <div id="bagSlots" class="slot-grid"></div>
+        <div id="bagSlots" class="slot-grid"></div><div id="stackSelectionInfo" class="stack-selection-info">Select an item, then scroll to choose a quantity.</div>
       </section>
     </div>
   </div>
@@ -1079,6 +1087,7 @@
     let housingOverlay = true;
     let lastAutoSave = 0;
     let chestOpen = null;
+    let stackSelection = null;
     let housingScanTimer = 0;
     let viewHouseId = null;
     let mouseAction = { button: -1, screenX: 0, screenY: 0, elapsed: 0, dragCells: [], lastCell: null };
@@ -1853,11 +1862,12 @@
     }
 
     function slotMarkup(id, area, index) {
-      const count = itemCount(id), name = id ? (itemNames[id] || id) : "Empty", icon = id ? itemIconMarkup(id) : "＋";
+      const count = area === "chest" ? (chestOpen?.storage?.[id] || 0) : itemCount(id), name = id ? (itemNames[id] || id) : "Empty", icon = id ? itemIconMarkup(id) : "＋";
       const active = area === "hotbar" && index === activeHotbar;
+      const chosen = stackSelection?.area === area && stackSelection?.index === index;
       const iconClass = ["woodAxe", "woodPickaxe", "axe", "pickaxe"].includes(id) ? "tool-vector" : id === "plank" ? "plank-icon" : "";
       const rotationStyle = area === "hotbar" && (id === "triangle" || id === "stoneBrickTriangle") ? ` style="transform:rotate(${selectedBlockRotation * 90}deg)"` : "";
-      return `<button class="slot${active ? " active" : ""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" aria-label="${name}" title="${name}"><span class="slot-icon ${iconClass}"${rotationStyle}>${icon}</span><span class="slot-name">${name}</span>${id ? `<span class="slot-count">${count}</span>` : ""}</button>`;
+      return `<button class="slot${active ? " active" : ""}${chosen ? " selected" : ""}" draggable="true" data-slot-area="${area}" data-slot-index="${index}" onclick="clickSlot('${area}',${index})" aria-label="${name}" title="${name}"><span class="slot-icon ${iconClass}"${rotationStyle}>${icon}</span><span class="slot-name">${name}</span>${id ? `<span class="slot-count">${count}</span>` : ""}</button>`;
     }
 
     function syncSlots() {
@@ -1908,6 +1918,8 @@
       syncSlots();
       document.getElementById("bagSlots").innerHTML = bagSlots.map((id, i) => slotMarkup(id, "bag", i)).join("");
       document.getElementById("hotbar").innerHTML = hotbarSlots.map((id, i) => slotMarkup(id, "hotbar", i)).join("");
+      if(chestOpen){const chestIds=Object.keys(chestOpen.storage||{}).filter(id=>(chestOpen.storage[id]||0)>0);const cap=chestCapacity(chestOpen);document.getElementById("chestPlayerSlots").innerHTML=bagSlots.map((id,i)=>slotMarkup(id,"bag",i)).join("");document.getElementById("chestSlots").innerHTML=Array.from({length:cap},(_,i)=>slotMarkup(chestIds[i]||null,"chest",i)).join("");}
+      const info=document.getElementById("stackSelectionInfo");if(info){const id=stackSelection?.id;const count=id?(stackSelection.area==="chest"?(chestOpen?.storage?.[id]||0):itemCount(id)):0;info.textContent=id?`Selected ${stackSelection.quantity} of ${count} ${itemNames[id]||id}. Scroll over an item to adjust.`:"Select an item, then scroll to choose a quantity.";}
     }
 
     let itemTooltipTimer = null;
@@ -2023,6 +2035,7 @@
     }, { passive: false });
 
     function clickSlot(area, index) {
+      if(area==="chest"){const id=Object.keys(chestOpen?.storage||{}).filter(k=>(chestOpen.storage[k]||0)>0)[index];if(id)selectStackAmount("chest",index,id);return;}
       const slots = area === "bag" ? bagSlots : hotbarSlots;
       if (selectedRecipe >= 0) {
         const r = recipes[selectedRecipe], output = recipeOutput(r), current = slots[index];
@@ -2059,6 +2072,7 @@
         saveWorld();
         return;
       }
+      if(slots[index])selectStackAmount(area,index,slots[index]);
       if (clothingSlots[slots[index]]) {
         equipClothing(slots[index]);
         slots[index] = null;
@@ -2086,6 +2100,7 @@
       const button = document.getElementById("inventoryToggle");
       const open = typeof force === "boolean" ? force : panel.classList.contains("hidden");
       panel.classList.toggle("hidden", !open);
+      if(!open&&chestOpen){chestOpen=null;stackSelection=null;document.getElementById("chestStorageSection").style.display="none";document.getElementById("craftingSection").style.display="";document.getElementById("storageSection").style.display="";document.getElementById("inventoryPrimaryTitle").textContent="⚒ CRAFTING WORKBENCH";panel.querySelector(".panel-head h3").textContent="🎒 INVENTORY";}
       if (!open) activeCraftStation = null;
       if (button) button.setAttribute("aria-expanded", String(open));
     }
@@ -2563,40 +2578,18 @@
       updateUI();
     }
 
-    function renderChest() {
-      if (!chestOpen) return;
-      const cap=chestOpen.type==="chest"?12:chestOpen.type==="largeChest"?24:36;
-      const stored=chestOpen.storage||(chestOpen.storage={});
-      const ids=Object.keys(itemNames),total=Object.values(stored).reduce((a,b)=>a+(Number(b)||0),0);
-      const rows=(list,side)=>list.map(id=>{
-        const count=side==="player"?itemCount(id):(stored[id]||0);
-        if(count<=0&&side==="player")return "";
-        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;border-bottom:1px solid #ffffff20"><span>${itemIcons[id]||"▪"} ${itemNames[id]||id} <b>×${count}</b></span><button ${count<=0?"disabled":""} onclick="chestTransfer('${id}',${side==="player"?1:-1})">${side==="player"?"Store 1":"Take 1"}</button></div>`;
-      }).join("");
-      const carried=rows(ids,"player")||'<p class="housing-small">No items to store.</p>';
-      const contents=rows(ids.filter(id=>(stored[id]||0)>0),"chest")||'<p class="housing-small">This chest is empty.</p>';
-      document.getElementById("chestContent").innerHTML=`<p class="housing-small">Capacity: ${total}/${cap} items. Move items between inventories using Store and Take.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:55vh;overflow:auto"><section><b>YOUR INVENTORY</b>${carried}</section><section><b>CHEST INVENTORY</b>${contents}</section></div>`;
+    function chestCapacity(chest){return chest?.type==="chest"?12:chest?.type==="largeChest"?24:36;}
+    function renderChest(){
+      if(!chestOpen)return;
+      const total=Object.values(chestOpen.storage||{}).reduce((a,b)=>a+(Number(b)||0),0);
+      document.getElementById("inventoryPrimaryTitle").textContent="📦 CHEST STORAGE";
+      document.getElementById("chestStorageTitle").textContent="📦 "+(itemNames[chestOpen.type]||chestOpen.type);
+      document.getElementById("chestCapacity").textContent=`${total}/${chestCapacity(chestOpen)} items`;
+      document.getElementById("craftingSection").style.display="none";document.getElementById("chestStorageSection").style.display="block";document.getElementById("storageSection").style.display="none";
+      document.getElementById("inventory").querySelector(".panel-head h3").textContent="🎒 INVENTORY & STORAGE";updateUI();
     }
-    function chestTransfer(id,direction) {
-      if(!chestOpen||!Object.prototype.hasOwnProperty.call(itemNames,id))return;
-      const cap=chestOpen.type==="chest"?12:chestOpen.type==="largeChest"?24:36;
-      const stored=chestOpen.storage||(chestOpen.storage={});
-      const total=Object.values(stored).reduce((a,b)=>a+(Number(b)||0),0);
-      if(direction>0){
-        if(itemCount(id)<1)return;
-        if(total>=cap){show("This chest is full.");return;}
-        setItemCount(id,itemCount(id)-1);stored[id]=(stored[id]||0)+1;
-      }else{
-        if((stored[id]||0)<1)return;
-        stored[id]--;setItemCount(id,itemCount(id)+1);
-      }
-      if(stored[id]<=0)delete stored[id];
-      updateUI();renderChest();saveWorld();
-    }
-
-    function closeChest() {
-      document.getElementById('chestPanel').classList.add('hidden');
-      chestOpen = null;
+    function closeChest(){
+      chestOpen=null;stackSelection=null;document.getElementById("chestStorageSection").style.display="none";document.getElementById("craftingSection").style.display="";document.getElementById("storageSection").style.display="";document.getElementById("inventoryPrimaryTitle").textContent="⚒ CRAFTING WORKBENCH";document.getElementById("inventory").querySelector(".panel-head h3").textContent="🎒 INVENTORY";toggleInventory(false);
     }
 
     function eat() {
@@ -2881,13 +2874,7 @@
         show('Nothing nearby to interact with.');
         return;
       }
-      if (['chest', 'largeChest', 'reinforcedChest'].includes(near.type)) {
-        if (!near.storage) near.storage = {};
-        chestOpen = near;
-        renderChest();
-        document.getElementById('chestPanel').classList.remove('hidden');
-        return;
-      }
+      if (['chest', 'largeChest', 'reinforcedChest'].includes(near.type)) { openChestInventory(near); return; }
       if (near.type === 'chair') {
         if (currentHouse()) {
           player.stamina = Math.min(100, player.stamina + 28);
@@ -4513,13 +4500,12 @@
       return c.x + ":" + c.y;
     }
 
-    function openChestAt(point) {
+    function openChestInventory(hit){if(!hit)return false;if(!hit.storage)hit.storage={};chestOpen=hit;stackSelection=null;activeCraftStation=null;document.getElementById("inventory").classList.remove("hidden");document.getElementById("inventoryToggle")?.setAttribute("aria-expanded","true");renderChest();return true;}
+    function openChestAt(point){
       const hit=structures.find(st=>["chest","largeChest","reinforcedChest"].includes(st.type)&&Math.abs(st.x+16-point.x)<=20&&Math.abs(st.cellY+16-point.y)<=24);
-      if(!hit)return false;
-      const px=player.x+player.w/2,py=player.y+player.h/2;
+      if(!hit)return false;const px=player.x+player.w/2,py=player.y+player.h/2;
       if(Math.hypot(hit.x+16-px,hit.cellY+16-py)>115){show("Move closer to open this chest.");return true;}
-      if(!hit.storage)hit.storage={};
-      chestOpen=hit;renderChest();document.getElementById("chestPanel").classList.remove("hidden");return true;
+      openChestInventory(hit);return true;
     }
 
     function openWorkbenchAt(point) {
@@ -4639,11 +4625,23 @@
       miningProgress = 0;
     });
 
-    // Drag items between backpack slots and the separate on-screen hotbar.
+    function selectStackAmount(area,index,id){if(!id)return;const count=area==="chest"?(chestOpen?.storage?.[id]||0):itemCount(id);stackSelection={area,index,id,quantity:Math.max(1,Math.min(count,stackSelection?.area===area&&stackSelection?.index===index?stackSelection.quantity:1))};renderSlots();}
+    function adjustStackAmount(delta){if(!stackSelection)return;const count=stackSelection.area==="chest"?(chestOpen?.storage?.[stackSelection.id]||0):itemCount(stackSelection.id);stackSelection.quantity=Math.max(1,Math.min(count,stackSelection.quantity+delta));renderSlots();}
+    function transferStack(fromArea,fromIndex,toArea){
+      if(!chestOpen||fromArea===toArea)return false;const chest=chestOpen.storage||(chestOpen.storage={});let id,available;
+      if(fromArea==="chest"){const ids=Object.keys(chest).filter(k=>(chest[k]||0)>0);id=ids[fromIndex];available=chest[id]||0;}else{id=(fromArea==="bag"?bagSlots:hotbarSlots)[fromIndex];available=id?itemCount(id):0;}
+      if(!id||available<=0)return false;const qty=Math.min(available,stackSelection?.id===id?stackSelection.quantity:1);
+      if(toArea==="chest"){const total=Object.values(chest).reduce((a,b)=>a+(Number(b)||0),0),room=chestCapacity(chestOpen)-total;if(room<=0){show("This chest is full.");return false;}const moved=Math.min(qty,room);setItemCount(id,available-moved);chest[id]=(chest[id]||0)+moved;}
+      else{if(!Object.prototype.hasOwnProperty.call(itemNames,id))return false;const bagHas=bagSlots.includes(id)||hotbarSlots.includes(id);if(!bagHas&&!bagSlots.some(v=>!v)){show("There is no free inventory slot.");return false;}setItemCount(id,itemCount(id)+qty);chest[id]=Math.max(0,(chest[id]||0)-qty);if(!chest[id])delete chest[id];}
+      stackSelection=null;updateUI();renderChest();saveWorld();return true;
+    }
     let draggedInventorySlot = null;
     document.addEventListener("click",e=>{
-      if(!e.shiftKey)return;const slot=e.target.closest?.(".slot[data-slot-area][data-slot-index]");if(!slot)return;
-      const area=slot.dataset.slotArea,index=Number(slot.dataset.slotIndex),from=area==="bag"?bagSlots:hotbarSlots,to=area==="bag"?hotbarSlots:bagSlots;
+      const slot=e.target.closest?.(".slot[data-slot-area][data-slot-index]");if(!slot)return;
+      const area=slot.dataset.slotArea,index=Number(slot.dataset.slotIndex);
+      if(e.shiftKey&&chestOpen&&(area==="bag"||area==="hotbar"||area==="chest")){transferStack(area,index,area==="chest"?"bag":"chest");e.preventDefault();e.stopPropagation();return;}
+      if(!e.shiftKey||!["bag","hotbar"].includes(area))return;
+      const from=area==="bag"?bagSlots:hotbarSlots,to=area==="bag"?hotbarSlots:bagSlots;
       if(!Number.isInteger(index)||index<0||index>=from.length||!from[index])return;
       const target=to.findIndex(v=>!v),ti=target>=0?target:Math.min(index,to.length-1),swap=to[ti];to[ti]=from[index];from[index]=swap||null;selectedBagIndex=-1;updateUI();e.preventDefault();e.stopPropagation();
     },true);
@@ -4664,12 +4662,14 @@
     document.addEventListener("dragover", e => {
       if (e.target.closest?.(".slot[data-slot-area][data-slot-index]") && draggedInventorySlot) e.preventDefault();
     });
+    document.addEventListener("wheel",e=>{const slot=e.target.closest?.("#inventory .slot[data-slot-area][data-slot-index]");if(!slot)return;const area=slot.dataset.slotArea,index=Number(slot.dataset.slotIndex);let id;if(area==="chest")id=Object.keys(chestOpen?.storage||{}).filter(k=>(chestOpen.storage[k]||0)>0)[index];else id=(area==="bag"?bagSlots:hotbarSlots)[index];if(!id)return;e.preventDefault();if(!stackSelection||stackSelection.area!==area||stackSelection.index!==index)selectStackAmount(area,index,id);adjustStackAmount(e.deltaY<0?1:-1);},{passive:false});
 
     document.addEventListener("drop", e => {
       const target = e.target.closest?.(".slot[data-slot-area][data-slot-index]");
       if (!target || !draggedInventorySlot) return;
       e.preventDefault();
       const from = draggedInventorySlot, to = { area: target.dataset.slotArea, index: Number(target.dataset.slotIndex) };
+      if(chestOpen&&(from.area==="chest"||to.area==="chest")){transferStack(from.area,from.index,to.area);draggedInventorySlot=null;return;}
       const sourceSlots = from.area === "bag" ? bagSlots : hotbarSlots;
       const targetSlots = to.area === "bag" ? bagSlots : hotbarSlots;
       if (sourceSlots === targetSlots && from.index === to.index) {
@@ -4729,7 +4729,7 @@
           show(`Triangle orientation: ${selectedBlockRotation * 90}°`);
         }
       }
-      if(e.key==="Escape"){e.preventDefault();const shown=id=>!document.getElementById(id)?.classList.contains("hidden");if(shown("pausePanel"))resumeGame();else if(shown("settingsPanel"))closeNewWorldSettings();else if(shown("chestPanel"))closeChest();else if(shown("inventory"))toggleInventory(false);else if(shown("housingPanel"))toggleHousing(false);else if(gameStarted&&!dead)openPauseMenu();return;}
+      if(e.key==="Escape"){e.preventDefault();const shown=id=>!document.getElementById(id)?.classList.contains("hidden");if(shown("pausePanel"))resumeGame();else if(shown("settingsPanel"))closeNewWorldSettings();else if(chestOpen)closeChest();else if(shown("inventory"))toggleInventory(false);else if(shown("housingPanel"))toggleHousing(false);else if(gameStarted&&!dead)openPauseMenu();return;}
       if (/^[1-8]$/.test(e.key)) {
         activeHotbar = Number(e.key) - 1;
         updateUI();
