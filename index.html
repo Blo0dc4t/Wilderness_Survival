@@ -2390,7 +2390,20 @@
       if(kind==="step"){
         if(material==="grass"){
           if(activeFootstepMaterial==="grass"&&activeFootstepAudio&&!activeFootstepAudio.paused)return;
-          stopFootsteps();activeFootstepAudio=new Audio(soundLibrary.grass);activeFootstepAudio.loop=true;activeFootstepAudio.volume=.24;activeFootstepMaterial="grass";activeFootstepAudio.play().catch(()=>{});return;
+          stopFootsteps();
+          activeFootstepAudio=new Audio(soundLibrary.grass);
+          activeFootstepAudio.loop=true;
+          activeFootstepAudio.volume=.24;
+          activeFootstepMaterial="grass";
+          // Match one complete rustle loop to one complete walking animation cycle.
+          activeFootstepAudio.addEventListener("loadedmetadata",()=>{
+            if(activeFootstepAudio&&activeFootstepMaterial==="grass"&&Number.isFinite(activeFootstepAudio.duration)){
+              const gaitCycle=(player.crouching?230:190)*Math.PI*2/1000;
+              activeFootstepAudio.playbackRate=Math.max(1.5,Math.min(4,activeFootstepAudio.duration/gaitCycle));
+            }
+          },{once:true});
+          activeFootstepAudio.play().catch(()=>{});
+          return;
         }
         if(material==="wood"||material==="dirt"){
           if(activeFootstepMaterial===material&&activeFootstepAudio&&!activeFootstepAudio.paused)return;
