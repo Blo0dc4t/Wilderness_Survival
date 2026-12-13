@@ -1385,7 +1385,7 @@
 
         if (r < .15) {
           const treeId = "tree-" + x;
-          objects.push({ x: x * TILE, y: surface, type: "tree", hp: 4, growth: 1, leafStyle: Math.floor(rand(x * 5.19) * 4), treeId });
+          objects.push({ x: x * TILE, y: surface, type: "tree", hp: 4, growth: 1, leafStyle: Math.floor(rand(x * 5.19) * 4), treeId, trunkBlocks: [0,1,2,3] });
           // Trunk cells are stored on the tree object, not in building structures.
         } else if (r < .25) {
           objects.push({ x: x * TILE, y: surface, type: "rock", hp: 4 });
