@@ -2367,13 +2367,20 @@
       return (player.crouching?230:190)*Math.PI*(fullCycle?2:1)/1000;
     }
     function syncClipToAnimation(audio,targetDuration,rateVariation=.025,minRate=.65,maxRate=2.8){
+      audio._animationTargetDuration=targetDuration;
+      audio._animationRateVariation=rateVariation;
       const applyRate=()=>{
         if(!Number.isFinite(audio.duration)||audio.duration<=0)return;
-        const baseRate=Math.max(minRate,Math.min(maxRate,audio.duration/targetDuration));
-        audio.playbackRate=baseRate*(1+(Math.random()*2-1)*rateVariation);
+        const target=audio._animationTargetDuration||targetDuration;
+        const variation=audio._animationRateVariation??rateVariation;
+        const baseRate=Math.max(minRate,Math.min(maxRate,audio.duration/target));
+        audio.playbackRate=baseRate*(1+(Math.random()*2-1)*variation);
       };
       if(audio.readyState>=1)applyRate();
-      else audio.addEventListener("loadedmetadata",applyRate,{once:true});
+      else if(!audio._animationRateListener){
+        audio._animationRateListener=true;
+        audio.addEventListener("loadedmetadata",applyRate,{once:true});
+      }
     }
     function stopFootsteps(){
       if(activeFootstepAudio){activeFootstepAudio.pause();activeFootstepAudio.currentTime=0;}
