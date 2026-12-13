@@ -2145,6 +2145,7 @@
       const obj = target.ref;
       const dropOriginX = obj.x + 16;
       const dropOriginY = target.kind === "structure" ? obj.cellY + 16 : (obj.cellY ?? obj.y) - 10;
+      const drop = (item, count = 1, x = dropOriginX, y = dropOriginY) => spawnDrop(item, x, y, count);
       if (target.kind === "object") {
         objects.splice(objects.indexOf(obj), 1);
       } else if (target.kind === "terrain") {
@@ -2173,7 +2174,6 @@
         }
         checkStructuralIntegrity();
       }
-      const drop = (item, count = 1, x = dropOriginX, y = dropOriginY) => spawnDrop(item, x, y, count);
       if (target.kind === "structure") {
         const item = structureDropItem(obj);
         if (item) drop(item, 1);
