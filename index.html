@@ -2363,11 +2363,28 @@
       if(activeFootstepAudio){activeFootstepAudio.pause();activeFootstepAudio.currentTime=0;}
       activeFootstepAudio=null;activeFootstepMaterial=null;
     }
-    function playLibraryClip(url,volume=.35,rateVariation=.035){
+    function gaitAnimationDuration(fullCycle=false){
+      return (player.crouching?230:190)*Math.PI*(fullCycle?2:1)/1000;
+    }
+    function syncClipToAnimation(audio,targetDuration,rateVariation=.025,minRate=.65,maxRate=2.8){
+      const applyRate=()=>{
+        if(!Number.isFinite(audio.duration)||audio.duration<=0)return;
+        const baseRate=Math.max(minRate,Math.min(maxRate,audio.duration/targetDuration));
+        audio.playbackRate=baseRate*(1+(Math.random()*2-1)*rateVariation);
+      };
+      if(audio.readyState>=1)applyRate();
+      else audio.addEventListener("loadedmetadata",applyRate,{once:true});
+    }
+    function stopFootsteps(){
+      if(activeFootstepAudio){activeFootstepAudio.pause();activeFootstepAudio.currentTime=0;}
+      activeFootstepAudio=null;activeFootstepMaterial=null;
+    }
+    function playLibraryClip(url,volume=.35,rateVariation=.035,animationDuration=.42){
       if(!url)return;
       try{
         const audio=new Audio(url);audio.preload="auto";audio.volume=volume;
-        audio.playbackRate=1+(Math.random()*2-1)*rateVariation;
+        if(animationDuration)syncClipToAnimation(audio,animationDuration,rateVariation);
+        else audio.playbackRate=1+(Math.random()*2-1)*rateVariation;
         audio.play().catch(()=>{});
       }catch(_){}
     }
@@ -2388,55 +2405,49 @@
         soundLastPlayed[kind]=now;
       }
       if(kind==="step"){
-        if(material==="grass"){
-          if(activeFootstepMaterial==="grass"&&activeFootstepAudio&&!activeFootstepAudio.paused)return;
+        if(material==="grass"||material==="wood"||material==="dirt"){
+          const fullCycle=material==="grass";
+          if(activeFootstepMaterial===material&&activeFootstepAudio&&!activeFootstepAudio.paused){
+            syncClipToAnimation(activeFootstepAudio,gaitAnimationDuration(fullCycle),0,.65,4);
+            return;
+          }
           stopFootsteps();
-          activeFootstepAudio=new Audio(soundLibrary.grass);
+          const url=material==="grass"?soundLibrary.grass:material==="wood"?soundLibrary.woodSteps:soundLibrary.dirtSteps;
+          activeFootstepAudio=new Audio(url);
           activeFootstepAudio.loop=true;
-          activeFootstepAudio.volume=.24;
-          activeFootstepMaterial="grass";
-          // Match one complete rustle loop to one complete walking animation cycle.
-          activeFootstepAudio.addEventListener("loadedmetadata",()=>{
-            if(activeFootstepAudio&&activeFootstepMaterial==="grass"&&Number.isFinite(activeFootstepAudio.duration)){
-              const gaitCycle=(player.crouching?230:190)*Math.PI*2/1000;
-              activeFootstepAudio.playbackRate=Math.max(1.5,Math.min(4,activeFootstepAudio.duration/gaitCycle));
-            }
-          },{once:true});
+          activeFootstepAudio.volume=material==="grass"?.24:material==="wood"?.18:.2;
+          activeFootstepMaterial=material;
+          syncClipToAnimation(activeFootstepAudio,gaitAnimationDuration(fullCycle),0,.65,4);
           activeFootstepAudio.play().catch(()=>{});
           return;
         }
-        if(material==="wood"||material==="dirt"){
-          if(activeFootstepMaterial===material&&activeFootstepAudio&&!activeFootstepAudio.paused)return;
-          stopFootsteps();activeFootstepAudio=new Audio(material==="wood"?soundLibrary.woodSteps:soundLibrary.dirtSteps);
-          activeFootstepAudio.loop=true;activeFootstepAudio.volume=material==="wood"?.18:.2;activeFootstepMaterial=material;activeFootstepAudio.play().catch(()=>{});return;
-        }
-        if(material==="stone"){playLibraryClip(soundLibrary.stoneStep,.18,.025);return;}
+        if(material==="stone"){playLibraryClip(soundLibrary.stoneStep,.18,.025,gaitAnimationDuration(false));return;}
       }
       if(kind==="swing"){
         const item=String(selectedItem()||"");
         const url=/pickaxe/i.test(item)?soundLibrary.pickaxe:soundLibrary.axeSwing;
-        playLibraryClip(url,/pickaxe/i.test(item)?.22:.2,.045);return;
+        playLibraryClip(url,/pickaxe/i.test(item)?.22:.2,.045,.42);return;
       }
       if(kind==="break"){
-        if(material==="wood")playLibraryClip(/tree|trunk/i.test(detail)?soundLibrary.axeChop:soundLibrary.woodBreak,.42,.035);
-        else if(material==="stone")playLibraryClip(soundLibrary.stoneBreak,.42,.035);
-        else if(material==="dirt")playLibraryClip(soundLibrary.dirtBreak,.3,.04);
-        else playLibraryClip(soundLibrary.foliage,.25,.05);
+        if(material==="wood")playLibraryClip(/tree|trunk/i.test(detail)?soundLibrary.axeChop:soundLibrary.woodBreak,.42,.035,.42);
+        else if(material==="stone")playLibraryClip(soundLibrary.stoneBreak,.42,.035,.42);
+        else if(material==="dirt")playLibraryClip(soundLibrary.dirtBreak,.3,.04,.42);
+        else playLibraryClip(soundLibrary.foliage,.25,.05,.42);
         return;
       }
       if(kind==="place"){
-        if(material==="stone")playLibraryClip(soundLibrary.stonePlace,.3,.025);
-        else if(material==="dirt")playLibraryClip(soundLibrary.dirtPlace,.22,.025);
-        else if(material==="grass")playLibraryClip(soundLibrary.foliage,.18,.025);
-        else playLibraryClip(soundLibrary.woodPlace,.2,.025);
+        if(material==="stone")playLibraryClip(soundLibrary.stonePlace,.3,.025,.42);
+        else if(material==="dirt")playLibraryClip(soundLibrary.dirtPlace,.22,.025,.42);
+        else if(material==="grass")playLibraryClip(soundLibrary.foliage,.18,.025,.42);
+        else playLibraryClip(soundLibrary.woodPlace,.2,.025,.42);
         return;
       }
       if(kind==="attack"){
         const item=String(selectedItem()||"");
-        playLibraryClip(/sword/i.test(item)?soundLibrary.sword:soundLibrary.axeSwing,.24,.04);return;
+        playLibraryClip(/sword/i.test(item)?soundLibrary.sword:soundLibrary.axeSwing,.24,.04,.52);return;
       }
       if(kind==="death"){
-        playLibraryClip(material==="wolf"?soundLibrary.wolfDeath:soundLibrary.creatureDeath,.35,.025);return;
+        playLibraryClip(material==="wolf"?soundLibrary.wolfDeath:soundLibrary.creatureDeath,.35,.025,1.5);return;
       }
     }
     function footstepMaterial(){const col=Math.floor((player.x+player.w/2)/TILE),row=Math.floor((player.y+player.h+2)/TILE),st=structures.find(v=>v.x===col*TILE&&v.cellY===row*TILE&&["floor","plankFloor","stoneBrickFloor","woodBlock","plank","stoneBrickBlock"].includes(v.type));if(st)return ["floor","plankFloor","woodBlock","plank"].includes(st.type)?"wood":"stone";const surface=terrain[Math.max(0,Math.min(WORLD_TILES-1,col))]||row;return row>=surface+5?"stone":row>surface?"dirt":"grass";}
