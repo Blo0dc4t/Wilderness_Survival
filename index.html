@@ -2333,8 +2333,8 @@
 
     function addPlayerActionEffect(kind,point=null) {
       const cx=player.x+player.w/2,cy=player.y+player.h/2;
+      playerActionEffects.length = 0;
       playerActionEffects.push({kind,tool:selectedItem(),point:point?{x:point.x,y:point.y}:null,angle:point?Math.atan2(point.y-cy,point.x-cx):(player.facing===1?0:Math.PI),life:0,duration:kind==="attack"?.52:.42});
-      if(playerActionEffects.length>8)playerActionEffects.shift();
     }
     function digTarget(target) {
       if (!target || !canReach(mouseWorld)) return false;
@@ -4109,14 +4109,13 @@
         ctx.restore();
       }
 
-      // Side-on pixel-art adventurer. The body stays steady while the feet
-      // alternate in short steps; all limbs are drawn as separate pieces.
+      // Front-facing idle pose; side-on silhouette while walking.
       let px = player.x - camera.x, py = player.y - camera.y;
       const crouched = !!player.crouching;
       const walking = Math.abs(player.vx) > 8 && player.ground && !crouched;
       const phase = performance.now() / 190;
       const step = walking ? Math.sin(phase) : 0;
-      const bob = walking ? Math.abs(step) * 0.8 : (!crouched && player.ground ? Math.sin(performance.now() / 430) * 0.45 : 0);
+      const bob = walking ? Math.abs(step) * 0.55 : (!crouched && player.ground ? Math.sin(performance.now() / 430) * 0.35 : 0);
       const face = player.facing === 1 ? 1 : -1;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
@@ -4126,94 +4125,107 @@
       const headTop = yPart(0), torsoTop = yPart(17);
       const legTop = yPart(37), footTop = yPart(49);
       const torsoHeight = hPart(21), legHeight = hPart(15), footHeight = Math.max(4, hPart(6));
-      const actionActive = playerActionEffects.some(fx => fx.life > 0);
-      // Mirror the complete side-view sprite so the face always points forwards.
-      ctx.save();
-      ctx.translate(px + (face === 1 ? 0 : player.w), 0);
-      ctx.scale(face, 1);
+      const activeAction = [...playerActionEffects].reverse().find(fx => fx.life > 0);
+      const actionActive = !!activeAction;
 
-      // Far arm sits behind the torso and moves only slightly while walking.
-      ctx.fillStyle = torsoItem ? "#526e88" : "#304a3c";
-      ctx.fillRect(5, torsoTop + 5 + (walking ? -step * 0.8 : 0), 5, 10);
-      ctx.fillStyle = "#d5aa7c";
-      ctx.fillRect(5, torsoTop + 13 + (walking ? -step * 0.8 : 0), 5, 5);
-
-      // Far leg: thick, dark and slightly behind the near leg.
-      const farFootShift = walking ? (step > 0 ? 2 : -1) : 0;
-      const nearFootShift = walking ? (step < 0 ? 2 : -1) : 0;
-      const farFootLift = walking && step > 0.15 ? 1.5 : 0;
-      const nearFootLift = walking && step < -0.15 ? 1.5 : 0;
-      ctx.fillStyle = legItem ? "#40566a" : "#302820";
-      ctx.fillRect(12, legTop + 1, 8, legHeight - 1);
-      ctx.fillStyle = feetItem ? "#60432f" : "#26211c";
-      ctx.fillRect(11 + farFootShift, footTop - farFootLift, 10, footHeight);
-
-      // Torso: compact green tunic with a brighter front plane and dark side seam.
-      ctx.fillStyle = torsoItem ? "#526e88" : "#263e33";
-      ctx.fillRect(5, torsoTop, 15, torsoHeight);
-      ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
-      ctx.fillRect(5, torsoTop + 2, 9, Math.max(4, torsoHeight - 5));
-      ctx.fillStyle = torsoItem ? "#9bb3c5" : "#304a3c";
-      ctx.fillRect(14, torsoTop + 2, 5, Math.max(4, torsoHeight - 5));
-      ctx.fillStyle = torsoItem ? "#b1c6d5" : "#52715a";
-      ctx.fillRect(7, torsoTop + 3, 5, 2);
-      ctx.fillStyle = torsoItem ? "#405a70" : "#1e342a";
-      ctx.fillRect(5, torsoTop + torsoHeight - 3, 15, 3);
-
-      // Near leg is similarly thick, but offset slightly forward for depth.
-      ctx.fillStyle = legItem ? "#526b82" : "#49392c";
-      ctx.fillRect(7, legTop, 9, legHeight);
-      ctx.fillStyle = legItem ? "#718aa0" : "#604833";
-      ctx.fillRect(8, legTop + 2, 3, Math.max(4, legHeight - 5));
-      ctx.fillStyle = feetItem ? "#76543a" : "#3c3029";
-      ctx.fillRect(6 + nearFootShift, footTop - nearFootLift, 11, footHeight);
-      ctx.fillStyle = feetItem ? "#9a7654" : "#70513a";
-      ctx.fillRect(7 + nearFootShift, footTop - nearFootLift + 1, 7, 2);
-
-      // Side-profile head: stepped hair silhouette, visible face, eye and nose.
-      ctx.fillStyle = "#d5aa7c";
-      ctx.fillRect(8, headTop + 5, 12, 12);
-      ctx.fillRect(16, headTop + 9, 5, 5);
-      ctx.fillStyle = "#49392c";
-      ctx.fillRect(5, headTop + 3, 13, 5);
-      ctx.fillRect(7, headTop + 1, 11, 4);
-      ctx.fillRect(9, headTop, 7, 3);
-      ctx.fillRect(5, headTop + 6, 4, 7);
-      ctx.fillRect(8, headTop + 14, 7, 3);
-      ctx.fillStyle = "#704a35";
-      ctx.fillRect(6, headTop + 8, 3, 5);
-      ctx.fillStyle = "#f0c99c";
-      ctx.fillRect(17, headTop + 10, 3, 4);
-      ctx.fillStyle = "#242b28";
-      ctx.fillRect(17, headTop + 8, 2, 3);
-      ctx.fillStyle = "#e5b88c";
-      ctx.fillRect(19, headTop + 12, 2, 2);
-      if (headItem) {
-        ctx.fillStyle = "#8b6745";
-        ctx.fillRect(4, headTop + 1, 16, 4);
-        ctx.fillRect(8, headTop - 3, 10, 5);
-        ctx.fillStyle = "#b18a5c";
-        ctx.fillRect(7, headTop + 1, 11, 1);
-      }
-
-      // Near arm is always visible when idle/walking. Action animations replace
-      // this resting pose with the animated arm and held tool drawn below.
-      if (!actionActive) {
-        const armSwing = walking ? step * 1.2 : 0;
-        ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
-        ctx.fillRect(15, torsoTop + 5 + armSwing, 5, 9);
+      if (walking) {
+        ctx.save();
+        ctx.translate(px + (face === 1 ? 0 : player.w), 0);
+        ctx.scale(face, 1);
+        // Rear arm.
+        ctx.fillStyle = torsoItem ? "#526e88" : "#304a3c";
+        ctx.fillRect(5, torsoTop + 5 - step * 0.45, 5, 10);
         ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(15, torsoTop + 13 + armSwing, 5, 5);
-        ctx.fillStyle = "#efc49a";
-        ctx.fillRect(18, torsoTop + 14 + armSwing, 2, 3);
+        ctx.fillRect(5, torsoTop + 13 - step * 0.45, 5, 5);
+        // Thick offset legs and short alternating steps.
+        const farShift = step > 0 ? 2 : -1, nearShift = step < 0 ? 2 : -1;
+        const farLift = step > 0.2 ? 1 : 0, nearLift = step < -0.2 ? 1 : 0;
+        ctx.fillStyle = legItem ? "#40566a" : "#302820";
+        ctx.fillRect(12, legTop + 1, 8, legHeight - 1);
+        ctx.fillStyle = feetItem ? "#60432f" : "#26211c";
+        ctx.fillRect(11 + farShift, footTop - farLift, 10, footHeight);
+        ctx.fillStyle = torsoItem ? "#526e88" : "#263e33";
+        ctx.fillRect(5, torsoTop, 15, torsoHeight);
+        ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
+        ctx.fillRect(5, torsoTop + 2, 9, Math.max(4, torsoHeight - 5));
+        ctx.fillStyle = torsoItem ? "#9bb3c5" : "#304a3c";
+        ctx.fillRect(14, torsoTop + 2, 5, Math.max(4, torsoHeight - 5));
+        ctx.fillStyle = legItem ? "#526b82" : "#49392c";
+        ctx.fillRect(7, legTop, 9, legHeight);
+        ctx.fillStyle = feetItem ? "#76543a" : "#3c3029";
+        ctx.fillRect(6 + nearShift, footTop - nearLift, 11, footHeight);
+        ctx.fillStyle = feetItem ? "#9a7654" : "#70513a";
+        ctx.fillRect(7 + nearShift, footTop - nearLift + 1, 7, 2);
+        // Side-profile head.
+        ctx.fillStyle = "#d5aa7c";
+        ctx.fillRect(8, headTop + 5, 12, 12);
+        ctx.fillRect(16, headTop + 9, 5, 5);
+        ctx.fillStyle = "#49392c";
+        ctx.fillRect(5, headTop + 3, 13, 5);
+        ctx.fillRect(7, headTop + 1, 11, 4);
+        ctx.fillRect(9, headTop, 7, 3);
+        ctx.fillRect(5, headTop + 6, 4, 7);
+        ctx.fillStyle = "#f0c99c"; ctx.fillRect(17, headTop + 10, 3, 4);
+        ctx.fillStyle = "#242b28"; ctx.fillRect(17, headTop + 8, 2, 3);
+        if (headItem) {
+          ctx.fillStyle = "#8b6745";
+          ctx.fillRect(4, headTop + 1, 16, 4);
+          ctx.fillRect(8, headTop - 3, 10, 5);
+        }
+        if (!actionActive) {
+          ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
+          ctx.fillRect(15, torsoTop + 5 + step * 0.55, 5, 9);
+          ctx.fillStyle = "#d5aa7c";
+          ctx.fillRect(15, torsoTop + 13 + step * 0.55, 5, 5);
+        }
+        ctx.restore();
+      } else {
+        // Front view when idle or crouched, with both arms and feet visible.
+        const cx = px + player.w / 2, left = cx - 8;
+        ctx.fillStyle = legItem ? "#40566a" : "#49392c";
+        ctx.fillRect(cx - 8, legTop, 7, legHeight);
+        ctx.fillRect(cx + 1, legTop, 7, legHeight);
+        ctx.fillStyle = feetItem ? "#76543a" : "#302820";
+        ctx.fillRect(cx - 9, footTop, 9, footHeight);
+        ctx.fillRect(cx + 1, footTop, 9, footHeight);
+        ctx.fillStyle = torsoItem ? "#526e88" : "#263e33";
+        ctx.fillRect(left, torsoTop, 16, torsoHeight);
+        ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
+        ctx.fillRect(left + 2, torsoTop + 2, 12, Math.max(4, torsoHeight - 5));
+        ctx.fillStyle = torsoItem ? "#9bb3c5" : "#52715a";
+        ctx.fillRect(left + 3, torsoTop + 3, 4, 3);
+        // Two resting arms.
+        ctx.fillStyle = torsoItem ? "#526e88" : "#304a3c";
+        ctx.fillRect(left - 4, torsoTop + 5, 5, 10);
+        ctx.fillRect(left + 15, torsoTop + 5, 5, 10);
+        ctx.fillStyle = "#d5aa7c";
+        ctx.fillRect(left - 4, torsoTop + 13, 5, 5);
+        ctx.fillRect(left + 15, torsoTop + 13, 5, 5);
+        // Front-facing head.
+        ctx.fillStyle = "#d5aa7c";
+        ctx.fillRect(cx - 7, headTop + 3, 14, 14);
+        ctx.fillStyle = "#49392c";
+        ctx.fillRect(cx - 8, headTop + 1, 16, 5);
+        ctx.fillRect(cx - 8, headTop + 4, 3, 7);
+        ctx.fillStyle = "#242b28";
+        ctx.fillRect(cx - 4, headTop + 8, 2, 3);
+        ctx.fillRect(cx + 3, headTop + 8, 2, 3);
+        ctx.fillStyle = "#b9855e"; ctx.fillRect(cx - 2, headTop + 12, 4, 2);
+        if (headItem) {
+          ctx.fillStyle = "#8b6745";
+          ctx.fillRect(cx - 9, headTop + 1, 18, 4);
+          ctx.fillRect(cx - 5, headTop - 3, 10, 5);
+        }
       }
-      ctx.restore();
 
-      // Optional action arm/tool effects remain attached to the shoulder.
-      for (const fx of playerActionEffects) {
+      // Only the newest swing is drawn; overlapping mining ticks caused duplicate tools.
+      if (activeAction) {
+        const fx = activeAction;
         const t = Math.max(0, Math.min(1, fx.life / fx.duration));
-        const shoulderX = px + (face === 1 ? 17 : 6);
-        const shoulderY = torsoTop + 3;
+        const shoulderX = walking
+          ? px + (face === 1 ? 17 : 6)
+          : px + player.w / 2 + face * 6;
+        const shoulderY = torsoTop + 5;
         const targetX = fx.point ? fx.point.x - camera.x : shoulderX + face * 50;
         const targetY = fx.point ? fx.point.y - camera.y : shoulderY;
         let aim = Math.atan2(targetY - shoulderY, targetX - shoulderX);
