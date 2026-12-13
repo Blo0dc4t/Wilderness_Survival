@@ -4109,14 +4109,24 @@
         ctx.restore();
       }
 
-      // Front-facing idle pose; side-on silhouette while walking.
+      // A true front-facing idle is reserved for complete stillness.
+      // Movement, crouch-shuffling and every action use the side-facing pose.
       let px = player.x - camera.x, py = player.y - camera.y;
       const crouched = !!player.crouching;
-      const walking = Math.abs(player.vx) > 8 && player.ground && !crouched;
-      const phase = performance.now() / 190;
-      const step = walking ? Math.sin(phase) : 0;
-      const bob = walking ? Math.abs(step) * 0.55 : (!crouched && player.ground ? Math.sin(performance.now() / 430) * 0.35 : 0);
-      const face = player.facing === 1 ? 1 : -1;
+      const moving = Math.abs(player.vx) > 8;
+      const activeAction = [...playerActionEffects].reverse().find(fx => fx.life > 0);
+      const actionActive = !!activeAction;
+      const walking = moving && player.ground && !crouched;
+      const sideFacing = moving || actionActive;
+      const now = performance.now();
+      const phase = now / (crouched ? 230 : 190);
+      const step = moving ? Math.sin(phase) : (crouched ? Math.sin(phase) * 0.45 : 0);
+      const bob = moving ? Math.abs(step) * 0.55
+        : crouched ? Math.sin(now / 155) * 0.5
+        : (!actionActive && player.ground ? Math.sin(now / 430) * 0.35 : 0);
+      const face = actionActive && activeAction.point
+        ? (activeAction.point.x >= player.x + player.w / 2 ? 1 : -1)
+        : (moving ? (player.vx >= 0 ? 1 : -1) : (player.facing === 1 ? 1 : -1));
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
       const scaleY = crouched ? 42 / 55 : 1;
@@ -4125,10 +4135,8 @@
       const headTop = yPart(0), torsoTop = yPart(17);
       const legTop = yPart(37), footTop = yPart(49);
       const torsoHeight = hPart(21), legHeight = hPart(15), footHeight = Math.max(4, hPart(6));
-      const activeAction = [...playerActionEffects].reverse().find(fx => fx.life > 0);
-      const actionActive = !!activeAction;
 
-      if (walking) {
+      if (sideFacing) {
         ctx.save();
         ctx.translate(px + (face === 1 ? 0 : player.w), 0);
         ctx.scale(face, 1);
@@ -4182,12 +4190,14 @@
       } else {
         // Front view when idle or crouched, with both arms and feet visible.
         const cx = px + player.w / 2, left = cx - 8;
+        const idleStep = crouched ? step : (!actionActive ? Math.sin(now / 520) * 0.35 : 0);
+        const armSway = crouched ? step * 0.7 : idleStep * 0.35;
         ctx.fillStyle = legItem ? "#40566a" : "#49392c";
         ctx.fillRect(cx - 8, legTop, 7, legHeight);
         ctx.fillRect(cx + 1, legTop, 7, legHeight);
         ctx.fillStyle = feetItem ? "#76543a" : "#302820";
-        ctx.fillRect(cx - 9, footTop, 9, footHeight);
-        ctx.fillRect(cx + 1, footTop, 9, footHeight);
+        ctx.fillRect(cx - 9 + (crouched ? Math.max(0, -step) : 0), footTop - (crouched && step < -0.25 ? 1 : 0), 9, footHeight);
+        ctx.fillRect(cx + 1 + (crouched ? Math.max(0, step) : 0), footTop - (crouched && step > 0.25 ? 1 : 0), 9, footHeight);
         ctx.fillStyle = torsoItem ? "#526e88" : "#263e33";
         ctx.fillRect(left, torsoTop, 16, torsoHeight);
         ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
@@ -4196,11 +4206,11 @@
         ctx.fillRect(left + 3, torsoTop + 3, 4, 3);
         // Two resting arms.
         ctx.fillStyle = torsoItem ? "#526e88" : "#304a3c";
-        ctx.fillRect(left - 4, torsoTop + 5, 5, 10);
-        ctx.fillRect(left + 15, torsoTop + 5, 5, 10);
+        ctx.fillRect(left - 4, torsoTop + 5 + armSway, 5, 10);
+        ctx.fillRect(left + 15, torsoTop + 5 - armSway, 5, 10);
         ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(left - 4, torsoTop + 13, 5, 5);
-        ctx.fillRect(left + 15, torsoTop + 13, 5, 5);
+        ctx.fillRect(left - 4, torsoTop + 13 + armSway, 5, 5);
+        ctx.fillRect(left + 15, torsoTop + 13 - armSway, 5, 5);
         // Front-facing head.
         ctx.fillStyle = "#d5aa7c";
         ctx.fillRect(cx - 7, headTop + 3, 14, 14);
@@ -4222,7 +4232,7 @@
       if (activeAction) {
         const fx = activeAction;
         const t = Math.max(0, Math.min(1, fx.life / fx.duration));
-        const shoulderX = walking
+        const shoulderX = sideFacing
           ? px + (face === 1 ? 17 : 6)
           : px + player.w / 2 + face * 6;
         const shoulderY = torsoTop + 5;
