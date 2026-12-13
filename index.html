@@ -1353,12 +1353,17 @@
     }
 
     function migrateWholeTreesToTrunks() {
-      const existing = new Set(structures.filter(st=>st.type==="treeTrunk").map(st=>st.treeId));
+      const trunkIds = new Set();
+      structures = structures.filter(st => {
+        if (st.type !== "treeTrunk") return true;
+        trunkIds.add(st.treeId);
+        return false;
+      });
       for (const tree of objects) {
-        if (tree.type!=="tree") continue;
-        const treeId=tree.treeId||("tree-"+Math.round(tree.x/TILE)); tree.treeId=treeId;
-        if (existing.has(treeId)) continue;
-        for(let block=0;block<4;block++){const y=tree.y-(block+1)*TILE;structures.push({x:tree.x,y,cellY:y,type:"treeTrunk",layer:"decoration",treeId,hp:1,sourceItem:"wood"});}
+        if (tree.type !== "tree") continue;
+        const treeId = tree.treeId || ("tree-" + Math.round(tree.x / TILE));
+        tree.treeId = treeId;
+        tree.trunkBlocks = Array.isArray(tree.trunkBlocks) && tree.trunkBlocks.length ? tree.trunkBlocks : [0,1,2,3];
       }
     }
 
@@ -1386,7 +1391,7 @@
         if (r < .15) {
           const treeId = "tree-" + x;
           objects.push({ x: x * TILE, y: surface, type: "tree", hp: 4, growth: 1, leafStyle: Math.floor(rand(x * 5.19) * 4), treeId });
-          for (let block = 0; block < 4; block++) structures.push({ x: x * TILE, y: surface - (block + 1) * TILE, cellY: surface - (block + 1) * TILE, type: "treeTrunk", layer: "decoration", treeId, hp: 1, sourceItem: "wood" });
+          // Trunk cells are stored on the tree object, not in building structures.
         } else if (r < .25) {
           objects.push({ x: x * TILE, y: surface, type: "rock", hp: 4 });
         } else if (r < .32) {
@@ -1914,7 +1919,13 @@
       for (let i = objects.length - 1; i >= 0; i--) {
         const o = objects[i], x = o.x, y = o.y;
         let hit = false;
-        if (o.type === "tree") continue;
+        if (o.type === "tree") {
+          const cellX = Math.floor(point.x / TILE) * TILE;
+          const cellY = Math.floor(point.y / TILE) * TILE;
+          const blockIndex = Math.round((o.y - cellY) / TILE) - 1;
+          if (cellX === o.x && point.y >= o.y - 4 * TILE && point.y < o.y && o.trunkBlocks?.includes(blockIndex)) return { ...o, type: "treeTrunk", treeRef: o, blockIndex };
+          continue;
+        }
         if (o.type === "rock" || o.type === "ore") {
           hit = point.x >= x - 4 && point.x <= x + 40 && point.y >= y - 38 && point.y <= y + 5;
         } else {
@@ -2153,13 +2164,14 @@
         terrainBlocks.delete(obj.key);
       } else if (target.kind === "structure") {
         if (type === "treeTrunk") {
-          const group = structures.filter(st => st.type === "treeTrunk" && st.treeId === obj.treeId);
-          for (const trunk of group) { const idx = structures.indexOf(trunk); if (idx >= 0) structures.splice(idx, 1); }
-          objects = objects.filter(o => !(o.type === "tree" && o.treeId === obj.treeId));
-          drop("wood", group.length, obj.x + 16, obj.cellY + 16);
-          drop("sticks", Math.max(1, Math.floor(group.length * .75)), obj.x + 16, obj.cellY + 16);
+          const tree = obj.treeRef || obj;
+          const count = tree.trunkBlocks?.length || 0;
+          tree.trunkBlocks = [];
+          objects = objects.filter(o => o !== tree);
+          drop("wood", count, tree.x + 16, tree.y - 48);
+          drop("sticks", Math.max(1, Math.floor(count * .75)), tree.x + 16, tree.y - 48);
           miningTarget = null; miningProgress = 0; mouseAction.elapsed = 0;
-          updateUI(); detectHouses(); saveWorld(); return true;
+          updateUI(); saveWorld(); return true;
         }
         const structureIndex = structures.indexOf(obj);
         if (structureIndex >= 0) structures.splice(structureIndex, 1);
@@ -2808,7 +2820,7 @@
           }
           if (target && canReach(point) && toolIsCorrect(target.type)) {
             if(!mouseAction.nextToolSwing||mouseAction.nextToolSwing<=0){addPlayerActionEffect("mine",point);mouseAction.nextToolSwing=.19;} mouseAction.nextToolSwing-=dt;
-            const interval = digInterval(target.ref) * (target.type === "treeTrunk" ? Math.max(1, structures.filter(st => st.type === "treeTrunk" && st.treeId === target.ref.treeId).length) : 1);
+            const interval = digInterval(target.ref) * (target.type === "treeTrunk" ? Math.max(1, target.ref.trunkBlocks?.length || 4) : 1);
             mouseAction.elapsed += dt;
             miningProgress = Math.min(1, mouseAction.elapsed / interval);
             if (mouseAction.elapsed >= interval) {
@@ -3051,6 +3063,14 @@
       const growth = Math.max(.38, Math.min(1.65, o.growth || 1)), style = (o.leafStyle || 0) % 4;
       ctx.save();
       ctx.translate(x, y);
+      for (const block of (o.trunkBlocks || [0,1,2,3])) {
+        const by = -((block + 1) * TILE);
+        ctx.fillStyle = "#51351f"; ctx.fillRect(1, by, 30, TILE);
+        ctx.fillStyle = "#805332"; ctx.fillRect(5, by + 1, 22, TILE - 2);
+        ctx.fillStyle = "#a97745"; ctx.fillRect(10, by + 4, 6, TILE - 8);
+        ctx.strokeStyle = "#3d2a1d"; ctx.beginPath(); ctx.moveTo(7, by + 11); ctx.lineTo(6, by + 27); ctx.moveTo(25, by + 7); ctx.lineTo(24, by + 23); ctx.stroke();
+        ctx.strokeRect(1, by, 30, TILE);
+      }
       ctx.scale(1.9 * growth, 1.9 * growth);
       ctx.fillStyle = "#51351f";
       ctx.beginPath();
@@ -3554,12 +3574,6 @@
           ctx.fillStyle = "#858d92";
           ctx.fillRect(x + 5, y - 24, 5, 4);
           ctx.fillRect(x + 21, y - 12, 6, 4);
-        }
-        if (s.type === "treeTrunk") {
-          ctx.fillStyle = "#51351f"; ctx.fillRect(x + 1, y - 31, 30, 31);
-          ctx.fillStyle = "#805332"; ctx.fillRect(x + 5, y - 30, 22, 29);
-          ctx.fillStyle = "#a97745"; ctx.fillRect(x + 10, y - 27, 6, 25);
-          ctx.strokeStyle = "#3d2a1d"; ctx.beginPath(); ctx.moveTo(x + 7, y - 20); ctx.lineTo(x + 6, y - 5); ctx.moveTo(x + 25, y - 24); ctx.lineTo(x + 24, y - 8); ctx.stroke(); ctx.strokeRect(x + 1, y - 31, 30, 31);
         }
         if (s.type === "woodBlock") {
           ctx.fillStyle = "#99653c";
