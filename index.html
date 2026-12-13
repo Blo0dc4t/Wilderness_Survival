@@ -990,7 +990,7 @@
     let camera = { x: 0, y: 0 };
     let player = {
       x: 100, y: 200, w: 23, h: 43,
-      vx: 0, vy: 0, ground: false,
+      vx: 0, vy: 0, ground: false, crouching: false,
       health: 100, hunger: 100, stamina: 100,
       facing: 1
     };
@@ -2760,6 +2760,8 @@
         terrainBlocks = new Map(d.terrainBlocks || []);
         minedTerrain = new Set(d.minedTerrain || []);
         Object.assign(player, d.player || {});
+        player.crouching = false;
+        player.h = 43;
         Object.assign(inv, d.inv || {});
         Object.assign(tools, d.tools || {});
         day = d.day || 1;
@@ -2836,6 +2838,20 @@
       if (sleeping) {
         // Run the normal simulation faster so wildlife, drops, hunger and growth advance together.
         dt *= 4; keys = {}; jumpQueued = false; jumpBuffer = 0; player.vx = 0;
+      }
+      // Shift crouching changes the collision height while keeping the player's feet planted.
+      const wantsCrouch = !!(keys.Shift || keys.ShiftLeft || keys.ShiftRight);
+      if (wantsCrouch && !player.crouching) {
+        player.y += 18;
+        player.h = 25;
+        player.crouching = true;
+      } else if (!wantsCrouch && player.crouching) {
+        const standingY = player.y - 18;
+        if (!actorOverlapsSolid(player.x, standingY, player.w, 43)) {
+          player.y = standingY;
+          player.h = 43;
+          player.crouching = false;
+        }
       }
       for (const st of structures) {
         if (st.type !== "door") continue;
@@ -2947,7 +2963,7 @@
         }
       }
 
-      let speed = 190;
+      let speed = player.crouching ? 105 : 190;
       let moving = false;
       const ladder=ladderNearActor(player),climbUp=!!(keys.w||keys.W||keys.KeyW||keys.ArrowUp),climbDown=!!(keys.s||keys.S||keys.KeyS||keys.ArrowDown);
       const alignedTrapdoor=climbDown&&structures.some(st=>st.type==="trapdoor"&&Math.abs(st.x+TILE/2-(player.x+player.w/2))<22&&Math.abs(st.cellY-(player.y+player.h))<18);
@@ -4000,19 +4016,34 @@
         ctx.restore();
       }
 
-      // Player
+      // Player: distinct low crouch pose with a subtle alternating shuffle when moving.
       let px = player.x - camera.x, py = player.y - camera.y;
-      ctx.fillStyle = "#304a3c";
-      ctx.fillRect(px, py + 12, player.w, player.h - 12);
-      ctx.fillStyle = "#d5aa7c";
-      ctx.fillRect(px + 3, py, 18, 18);
-      ctx.fillStyle = "#49392c";
-      ctx.fillRect(px + 2, py, 20, 6);
-      ctx.fillStyle = "#242b28";
-      ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7, 4, 4);
-      ctx.fillStyle = "#3c3029";
-      ctx.fillRect(px + 3, py + player.h - 7, 7, 7);
-      ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
+      if (player.crouching) {
+        const shuffle = player.ground && Math.abs(player.vx) > 8 ? Math.sin(performance.now() / 85) * 1.5 : 0;
+        ctx.fillStyle = "#304a3c";
+        ctx.fillRect(px + 1, py + 9 + shuffle, 22, 13);
+        ctx.fillStyle = "#d5aa7c";
+        ctx.fillRect(px + (player.facing === 1 ? 8 : 1), py + 1 + shuffle, 15, 13);
+        ctx.fillStyle = "#49392c";
+        ctx.fillRect(px + (player.facing === 1 ? 7 : 1), py + shuffle, 17, 5);
+        ctx.fillStyle = "#242b28";
+        ctx.fillRect(px + (player.facing === 1 ? 19 : 5), py + 5 + shuffle, 3, 3);
+        ctx.fillStyle = "#3c3029";
+        ctx.fillRect(px + 2 + shuffle, py + 19, 9, 5);
+        ctx.fillRect(px + 12 - shuffle, py + 19, 9, 5);
+      } else {
+        ctx.fillStyle = "#304a3c";
+        ctx.fillRect(px, py + 12, player.w, player.h - 12);
+        ctx.fillStyle = "#d5aa7c";
+        ctx.fillRect(px + 3, py, 18, 18);
+        ctx.fillStyle = "#49392c";
+        ctx.fillRect(px + 2, py, 20, 6);
+        ctx.fillStyle = "#242b28";
+        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7, 4, 4);
+        ctx.fillStyle = "#3c3029";
+        ctx.fillRect(px + 3, py + player.h - 7, 7, 7);
+        ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
+      }
       for(const fx of playerActionEffects){
         const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=fx.kind==="attack"?39:24,cx=px+player.w/2,cy=py+player.h/2;
         ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.scale(.72,.72);ctx.rotate(ang+Math.PI/2);
