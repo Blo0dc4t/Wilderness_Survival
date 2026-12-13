@@ -2007,9 +2007,6 @@
         let hit = false;
         if (o.type === "tree") {
           const column = Math.floor((point.x - o.x) / TILE);
-          const leafRow = Math.floor((o.y - point.y - 0.001) / TILE);
-          const leaf = (o.leafBlocks || []).find(block => block.x === column && block.y === leafRow);
-          if (leaf) return { type: "treeLeaf", x: o.x + column * TILE, y: o.y - leafRow * TILE, treeRef: o, leafRef: leaf };
           const width = o.trunkWidth || 1;
           const height = o.trunkHeight || (o.trunkBlocks || [0,1,2,3]).length;
           if (column >= 0 && column < width) {
@@ -2017,6 +2014,9 @@
             const blockIndex = Math.floor((baseY - point.y - 0.001) / TILE);
             if (blockIndex >= 0 && blockIndex < height) return o;
           }
+          const leafRow = Math.floor((o.y - point.y - 0.001) / TILE);
+          const leaf = (o.leafBlocks || []).find(block => block.x === column && block.y === leafRow);
+          if (leaf) return { type: "treeLeaf", x: o.x + column * TILE, y: o.y - leafRow * TILE, treeRef: o, leafRef: leaf };
           continue;
         }
         if (o.type === "rock" || o.type === "ore") {
@@ -2919,7 +2919,7 @@
         else if(placeable){miningTarget=null;miningProgress=0;mouseAction.elapsed=0;}
         else {
           const target = getDigTarget(point);
-          const sameTarget = target && miningTarget && target.ref === miningTarget.ref && target.kind === miningTarget.kind;
+          const sameTarget = target && miningTarget && target.ref === miningTarget.ref && target.kind === miningTarget.kind && (target.kind !== "leaf" || target.leaf === miningTarget.leaf);
           if (!sameTarget) {
             miningTarget = target;
             mouseAction.elapsed = 0;
