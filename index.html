@@ -2840,7 +2840,7 @@
         dt *= 4; keys = {}; jumpQueued = false; jumpBuffer = 0; player.vx = 0;
       }
       // Shift crouching changes the collision height while keeping the player's feet planted.
-      const wantsCrouch = !!(keys.Shift || keys.ShiftLeft || keys.ShiftRight);
+      const wantsCrouch = !!(keys.crouch || keys.Shift || keys.ShiftLeft || keys.ShiftRight);
       if (wantsCrouch && !player.crouching) {
         player.y += 18;
         player.h = 25;
@@ -4420,6 +4420,10 @@
     });
 
     window.addEventListener("blur", () => {
+      keys.crouch = false;
+      keys.Shift = false;
+      keys.ShiftLeft = false;
+      keys.ShiftRight = false;
       mouseAction.button = -1;
       mouseAction.elapsed = 0;
       mouseAction.dragCells = [];
@@ -4490,6 +4494,7 @@
       keys[e.key] = true;
       keys[e.key.toLowerCase()] = true;
       keys[e.code] = true;
+      if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight" || e.shiftKey) keys.crouch = true;
       if ((e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || [" ", "ArrowUp", "w", "W"].includes(e.key)) && gameStarted && !dead && document.getElementById("inventory").classList.contains("hidden")) {
         jumpQueued = true;
         jumpBuffer = .28;
@@ -4531,6 +4536,7 @@
       keys[e.key] = false;
       keys[e.key.toLowerCase()] = false;
       keys[e.code] = false;
+      if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.crouch = false;
     });
 
     toggleInventory(false);
