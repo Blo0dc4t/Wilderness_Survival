@@ -2228,8 +2228,11 @@
 
     function structureAt(point) {
       const cell = worldCell(point);
-      return structures.find(st => st.x === cell.x && st.cellY === cell.y && (st.layer || "foreground") !== "background") ||
-        structures.find(st => st.x === cell.x && st.cellY === cell.y && (st.layer || "foreground") === "background");
+      const atCell = st => st.x === cell.x && (st.cellY === cell.y || (st.type === "door" && st.cellY === cell.y + TILE));
+      // Expose the next structure in a cell in foreground, decoration, background order.
+      return structures.find(st => atCell(st) && (st.layer || "foreground") === "foreground") ||
+        structures.find(st => atCell(st) && st.layer === "decoration") ||
+        structures.find(st => atCell(st) && st.layer === "background");
     }
 
     function hitObject(point) {
@@ -2237,14 +2240,14 @@
     }
 
     function getDigTarget(point) {
+      const st = structureAt(point);
+      if (st) return { kind: "structure", ref: st, type: st.type };
       const o = hitObject(point);
       if (o) {
         if (o.type === "treeLeaf") return { kind: "leaf", ref: o.treeRef, leaf: o.leafRef, type: "treeLeaf" };
         if (o.type === "tree") return { kind: "structure", ref: o, type: "treeTrunk" };
         return { kind: "object", ref: o, type: o.type };
       }
-      const st = structureAt(point);
-      if (st) return { kind: "structure", ref: st, type: st.type };
       const gx = Math.floor(point.x / TILE) * TILE, gy = Math.floor(point.y / TILE) * TILE;
       const column = Math.max(0, Math.min(WORLD_TILES - 1, Math.floor(gx / TILE)));
       const surfaceRow = terrain[column];
@@ -2766,7 +2769,10 @@
       let tiles = '';
       for (let y = h.top; y <= h.bottom; y++) {
         for (let x = h.left; x <= h.right; x++) {
-          const st = structureAtCell(x, y);
+          const doorCell = structures.find(v => v.type === "door" &&
+            Math.round(v.x / TILE) === x &&
+            (Math.round(v.cellY / TILE) === y || Math.round(v.cellY / TILE) - 1 === y));
+          const st = doorCell || structureAtCell(x, y);
           let cls = '', glyph = '';
           if (y === h.top) {
             cls = 'roof';
@@ -4473,8 +4479,10 @@
       const blockItem = ["dirt","stone","wood","plank","triangle","stoneBrickTriangle"].includes(id);
       const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
       const occupied = placementCellOccupied(cell, layer);
+      const decorationBlocksForeground = layer === "foreground" && blockItem &&
+        structures.some(st => st.x === cell.x && st.cellY === cell.y && st.layer === "decoration");
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
-      if (occupied || doorUpperOccupied) {
+      if (occupied || decorationBlocksForeground || doorUpperOccupied) {
         if (!deferRefresh) show("That space is already occupied.");
         return false;
       }
@@ -4505,10 +4513,12 @@
       const c = worldCell(point), layer = placementLayer(id);
       if (HOME_FURNITURE_TYPES.includes(id)) { detectHouses(); if (!isInsideDetectedHouseCell(c)) return false; }
       const occupied = placementCellOccupied(c, layer);
-      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const blockItem = ["dirt","stone","wood","plank","triangle","stoneBrickTriangle"].includes(id);
+      const decorationBlocksForeground = layer === "foreground" && blockItem &&
+        structures.some(st => st.x === c.x && st.cellY === c.y && st.layer === "decoration");
+      const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const empty = !blockItem || !solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE));
-      return !occupied && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point);
+      return !occupied && !decorationBlocksForeground && !doorUpperOccupied && empty && canReach(point) && !placementWouldOverload(point);
     }
 
     function cellKey(c) {
@@ -4677,7 +4687,7 @@
     document.addEventListener("dragover", e => {
       if (e.target.closest?.(".slot[data-slot-area][data-slot-index]") && draggedInventorySlot) e.preventDefault();
     });
-    document.addEventListener("wheel",e=>{const slot=e.target.closest?.("#inventory .slot[data-slot-area][data-slot-index],#hotbar .slot[data-slot-area][data-slot-index]");if(!slot)return;const area=slot.dataset.slotArea,index=Number(slot.dataset.slotIndex);let id;if(area==="chest")id=Object.keys(chestOpen?.storage||{}).filter(k=>(chestOpen.storage[k]||0)>0)[index];else id=(area==="bag"?bagSlots:hotbarSlots)[index];if(!id)return;e.preventDefault();if(!stackSelection||stackSelection.area!==area||stackSelection.index!==index)selectStackAmount(area,index,id);adjustStackAmount(e.deltaY>0?1:-1);},{passive:false});
+    document.addEventListener("wheel",e=>{const slot=e.target.closest?.("#inventory .slot[data-slot-area][data-slot-index],#hotbar .slot[data-slot-area][data-slot-index]");if(!slot)return;const area=slot.dataset.slotArea,index=Number(slot.dataset.slotIndex);let id;if(area==="chest")id=Object.keys(chestOpen?.storage||{}).filter(k=>(chestOpen.storage[k]||0)>0)[index];else id=(area==="bag"?bagSlots:hotbarSlots)[index];if(!id)return;e.preventDefault();if(!stackSelection||stackSelection.area!==area||stackSelection.index!==index)selectStackAmount(area,index,id);adjustStackAmount(e.deltaY<0?1:-1);},{passive:false});
 
     document.addEventListener("drop", e => {
       const target = e.target.closest?.(".slot[data-slot-area][data-slot-index]");
