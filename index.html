@@ -4298,8 +4298,13 @@
       return true;
     }
 
-      // Suppress the browser context menu across the game UI while preserving right-click gameplay actions.
-      document.addEventListener("contextmenu", e => e.preventDefault());
+      // Capture context-menu events before individual workbench panels or controls
+      // can handle them. This suppresses the browser menu throughout the game UI;
+      // the game's right-click gameplay actions are handled separately on mouse events.
+      document.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
 
     canvas.addEventListener("wheel", e => {
       if (!gameStarted || dead || !document.getElementById("inventory").classList.contains("hidden")) return;
