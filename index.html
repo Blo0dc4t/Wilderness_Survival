@@ -2776,7 +2776,7 @@
             glyph = st?.type === 'door' ? '🚪' : '▥';
           } else if (st) {
             cls = 'furniture';
-            glyph = itemIcons[st.type] || '▪';
+            glyph = itemIconMarkup(st.type);
           } else if (structures.some(v => v.x === x * TILE && v.cellY === y * TILE && v.layer === 'background' && v.type === 'wall')) {
             cls = 'wall';
             glyph = '░';
