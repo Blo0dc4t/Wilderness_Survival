@@ -890,7 +890,7 @@
       </section>
       <section class="inventory-section" id="chestStorageSection" style="display:none">
         <div class="inventory-section-head"><div><div class="section-label" id="chestStorageTitle">📦 CHEST STORAGE</div><div class="section-hint">Drag items between inventories or shift-click to transfer. Scroll over an item to select a quantity.</div></div><div class="section-hint" id="chestCapacity"></div></div>
-        <div class="chest-inventory-columns"><div><div class="section-label">YOUR INVENTORY</div><div id="chestPlayerSlots" class="slot-grid chest-slot-grid"></div></div><div><div class="section-label">CHEST INVENTORY</div><div id="chestSlots" class="slot-grid chest-slot-grid"></div></div></div>
+        <div class="chest-inventory-columns"><div><div class="section-label">YOUR INVENTORY</div><div id="chestPlayerSlots" class="slot-grid chest-slot-grid"></div></div><div><div class="section-label">CHEST INVENTORY</div><div id="chestSlots" class="slot-grid chest-slot-grid"></div></div></div><div id="chestStackSelectionInfo" class="stack-selection-info">Select an item, then scroll to choose a quantity.</div>
       </section>
       <section class="inventory-section" id="storageSection">
         <div class="inventory-section-head">
@@ -1919,7 +1919,7 @@
       document.getElementById("bagSlots").innerHTML = bagSlots.map((id, i) => slotMarkup(id, "bag", i)).join("");
       document.getElementById("hotbar").innerHTML = hotbarSlots.map((id, i) => slotMarkup(id, "hotbar", i)).join("");
       if(chestOpen){const chestIds=Object.keys(chestOpen.storage||{}).filter(id=>(chestOpen.storage[id]||0)>0);const cap=chestCapacity(chestOpen);document.getElementById("chestPlayerSlots").innerHTML=bagSlots.map((id,i)=>slotMarkup(id,"bag",i)).join("");document.getElementById("chestSlots").innerHTML=Array.from({length:cap},(_,i)=>slotMarkup(chestIds[i]||null,"chest",i)).join("");}
-      const info=document.getElementById("stackSelectionInfo");if(info){const id=stackSelection?.id;const count=id?(stackSelection.area==="chest"?(chestOpen?.storage?.[id]||0):itemCount(id)):0;info.textContent=id?`Selected ${stackSelection.quantity} of ${count} ${itemNames[id]||id}. Scroll over an item to adjust.`:"Select an item, then scroll to choose a quantity.";}
+      const id=stackSelection?.id;const count=id?(stackSelection.area==="chest"?(chestOpen?.storage?.[id]||0):itemCount(id)):0;const message=id?`Selected ${stackSelection.quantity} of ${count} ${itemNames[id]||id}. Scroll over an item to adjust.`:"Select an item, then scroll to choose a quantity.";for(const info of [document.getElementById("stackSelectionInfo"),document.getElementById("chestStackSelectionInfo")])if(info)info.textContent=message;
     }
 
     let itemTooltipTimer = null;
@@ -4500,7 +4500,7 @@
       return c.x + ":" + c.y;
     }
 
-    function openChestInventory(hit){if(!hit)return false;if(!hit.storage)hit.storage={};chestOpen=hit;stackSelection=null;activeCraftStation=null;document.getElementById("inventory").classList.remove("hidden");document.getElementById("inventoryToggle")?.setAttribute("aria-expanded","true");renderChest();return true;}
+    function openChestInventory(hit){if(!hit)return false;if(!hit.storage)hit.storage={};chestOpen=hit;stackSelection=null;selectedRecipe=-1;queuedCrafts=0;activeCraftStation=null;document.getElementById("inventory").classList.remove("hidden");document.getElementById("inventoryToggle")?.setAttribute("aria-expanded","true");renderChest();return true;}
     function openChestAt(point){
       const hit=structures.find(st=>["chest","largeChest","reinforcedChest"].includes(st.type)&&Math.abs(st.x+16-point.x)<=20&&Math.abs(st.cellY+16-point.y)<=24);
       if(!hit)return false;const px=player.x+player.w/2,py=player.y+player.h/2;
