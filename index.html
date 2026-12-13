@@ -2680,7 +2680,8 @@
       const found = [];
       let id = 0;
       const blockTypes=["woodBlock","plank","stoneBrickBlock","triangle","stoneBrickTriangle","roof","stoneBrickRoof","floor","plankFloor","stoneBrickFloor"];
-      const blockAt = (col, row) => structures.find(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && blockTypes.includes(st.type));
+      const blockAt = (col, row) => structures.find(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && (st.layer || "foreground") === "foreground" && blockTypes.includes(st.type));
+      const foregroundBlockAt = (col, row) => structures.some(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && (st.layer || "foreground") === "foreground" && blockTypes.includes(st.type));
       const backgroundAt = (col, row) => structures.some(st => Math.round(st.x / TILE) === col && Math.round(st.cellY / TILE) === row && st.layer === "background" && ["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(st.type));
       const doors = structures.filter(st => st.type === "door");
       for (const door of doors) {
@@ -2712,6 +2713,11 @@
                 }
               }
               const backgroundCount = interior.filter(v => backgroundAt(v.x, v.y)).length, total = interior.length, bgRatio = total ? backgroundCount / total : 0;
+              // Every interior cell needs a background wall unless a foreground
+              // building block already occupies it. Decoration-layer objects do
+              // not substitute for either layer, and the doorway is on the boundary.
+              const backgroundComplete = interior.every(v => foregroundBlockAt(v.x, v.y) || backgroundAt(v.x, v.y));
+              if (!backgroundComplete) continue;
               const furnitureTypes = ["bed", "chair", "table", "fire", "torch", "plant", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench"];
               const furniture = interior.filter(v => v.s && furnitureTypes.includes(v.s.type)).map(v => v.s);
               const px = Math.floor((player.x + player.w / 2) / TILE), py = Math.floor((player.y + player.h / 2) / TILE);
