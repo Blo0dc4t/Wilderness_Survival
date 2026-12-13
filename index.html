@@ -2005,7 +2005,7 @@
     function getDigTarget(point) {
       const o = hitObject(point);
       if (o) {
-        if (o.type === "tree") return { kind: "object", ref: o, type: "treeTrunk" };
+        if (o.type === "tree") return { kind: "structure", ref: o, type: "treeTrunk" };
         return { kind: "object", ref: o, type: o.type };
       }
       const st = structureAt(point);
