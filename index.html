@@ -4628,7 +4628,7 @@
       if(fromArea==="chest"){const ids=Object.keys(chest).filter(k=>(chest[k]||0)>0);id=ids[fromIndex];available=chest[id]||0;}else{id=(fromArea==="bag"?bagSlots:hotbarSlots)[fromIndex];available=id?itemCount(id):0;}
       if(!id||available<=0)return false;const selectedHere=stackSelection?.id===id&&stackSelection?.area===fromArea&&stackSelection?.index===fromIndex;const qty=Math.min(available,selectedHere?stackSelection.quantity:1);
       if(toArea==="chest"){const total=Object.values(chest).reduce((a,b)=>a+(Number(b)||0),0),room=chestCapacity(chestOpen)-total;if(room<=0){show("This chest is full.");return false;}const moved=Math.min(qty,room);setItemCount(id,available-moved);chest[id]=(chest[id]||0)+moved;}
-      else{if(!Object.prototype.hasOwnProperty.call(itemNames,id))return false;const bagHas=bagSlots.includes(id)||hotbarSlots.includes(id);if(!bagHas&&!bagSlots.some(v=>!v)){show("There is no free inventory slot.");return false;}setItemCount(id,itemCount(id)+qty);chest[id]=Math.max(0,(chest[id]||0)-qty);if(!chest[id])delete chest[id];}
+      else{if(!Object.prototype.hasOwnProperty.call(itemNames,id))return false;const bagHas=bagSlots.includes(id)||hotbarSlots.includes(id);if(!bagHas&&!bagSlots.some(v=>!v)&&!hotbarSlots.some(v=>!v)){show("There is no free inventory slot.");return false;}setItemCount(id,itemCount(id)+qty);chest[id]=Math.max(0,(chest[id]||0)-qty);if(!chest[id])delete chest[id];}
       stackSelection=null;updateUI();renderChest();saveWorld();return true;
     }
     let draggedInventorySlot = null;
