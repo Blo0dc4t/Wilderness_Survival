@@ -4032,25 +4032,37 @@
         ctx.fillRect(px + 2 + shuffle, py + 19, 9, 5);
         ctx.fillRect(px + 12 - shuffle, py + 19, 9, 5);
       } else {
-        // Standing movement uses the same alternating, rhythmic motion as crouching.
-        const walking = Math.abs(player.vx) > 8;
-        // Simple, deliberately visible two-step walk cycle.
-        const phase = performance.now() / 150;
+        // Keep the body still while the feet make a small, clear two-step walk.
+        const walking = player.ground && Math.abs(player.vx) > 8;
+        const phase = performance.now() / 190;
         const step = walking ? Math.sin(phase) : 0;
-        const liftA = walking ? Math.max(0, step) * 5 : 0;
-        const liftB = walking ? Math.max(0, -step) * 5 : 0;
-        const bodyBob = walking ? Math.abs(step) * 2 : 0;
+        // A gentle breathing motion gives the stationary player a simple idle.
+        const idleBob = player.ground && !walking ? Math.sin(performance.now() / 520) * 0.8 : 0;
+        const bodyOffset = walking ? 0 : idleBob;
+        const footBaseY = py + player.h - 6 + bodyOffset;
+        const facing = player.facing === 1 ? 1 : -1;
+        const aLift = walking ? Math.max(0, step) * 2 : 0;
+        const bLift = walking ? Math.max(0, -step) * 2 : 0;
+        const aX = px + 2 + (walking && step > 0 ? facing * 1.5 : 0);
+        const bX = px + 14 + (walking && step < 0 ? facing * 1.5 : 0);
+
+        // Draw the rear foot first, then the body, then the front foot.
+        ctx.fillStyle = "#302820";
+        if (walking && step < 0) ctx.fillRect(aX, footBaseY - aLift, 8, 6);
+        else ctx.fillRect(bX, footBaseY - bLift, 8, 6);
+
         ctx.fillStyle = "#304a3c";
-        ctx.fillRect(px, py + 12 + bodyBob, player.w, player.h - 12 - bodyBob);
+        ctx.fillRect(px, py + 12 + bodyOffset, player.w, player.h - 18);
         ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(px + 3, py + bodyBob, 18, 18);
+        ctx.fillRect(px + 3, py + bodyOffset, 18, 18);
         ctx.fillStyle = "#49392c";
-        ctx.fillRect(px + 2, py + bodyBob, 20, 6);
+        ctx.fillRect(px + 2, py + bodyOffset, 20, 6);
         ctx.fillStyle = "#242b28";
-        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7 + bodyBob, 4, 4);
+        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7 + bodyOffset, 4, 4);
+
         ctx.fillStyle = "#3c3029";
-        ctx.fillRect(px + 1 + step * 4, py + player.h - 7 - liftA, 9, 7);
-        ctx.fillRect(px + 14 - step * 4, py + player.h - 7 - liftB, 9, 7);
+        if (walking && step < 0) ctx.fillRect(bX, footBaseY - bLift, 8, 6);
+        else ctx.fillRect(aX, footBaseY - aLift, 8, 6);
       }
       for(const fx of playerActionEffects){
         // Keep the hand anchored at the same distance for mining and combat;
