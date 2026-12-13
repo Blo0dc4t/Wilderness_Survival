@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" oncontextmenu="return false">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -796,7 +796,7 @@
     }
   </style>
 </head>
-<body>
+<body oncontextmenu="return false">
   <canvas id="game"></canvas>
 
   <button id="housingToggle" type="button" onclick="toggleHousing()">🏠 Housing (H)</button>
@@ -4298,13 +4298,16 @@
       return true;
     }
 
-      // Capture context-menu events before individual workbench panels or controls
-      // can handle them. This suppresses the browser menu throughout the game UI;
-      // the game's right-click gameplay actions are handled separately on mouse events.
-      document.addEventListener("contextmenu", e => {
+      // Permanently suppress native browser context menus throughout the game.
+      // Keep handlers on window and document in capture phase, and use inline
+      // handlers on html/body as a fallback for nested game panels.
+      const blockGameContextMenu = e => {
         e.preventDefault();
-        e.stopPropagation();
-      }, true);
+        e.stopImmediatePropagation();
+        return false;
+      };
+      window.addEventListener("contextmenu", blockGameContextMenu, true);
+      document.addEventListener("contextmenu", blockGameContextMenu, true);
 
     canvas.addEventListener("wheel", e => {
       if (!gameStarted || dead || !document.getElementById("inventory").classList.contains("hidden")) return;
