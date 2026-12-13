@@ -4121,11 +4121,12 @@
       const face = player.facing === 1 ? 1 : -1;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
-      const bodyY = py + (player.crouching ? 5 : 0);
-      const torsoY = bodyY + 14 + torsoBob;
+      const crouched = !!player.crouching;
+      const bodyY = py;
+      const torsoY = bodyY + (crouched ? 9 : 14) + torsoBob;
       const headY = bodyY + torsoBob;
-      const legY = bodyY + 28;
-      const footY = bodyY + 38;
+      const legY = bodyY + (crouched ? 17 : 28);
+      const footY = bodyY + (crouched ? 20 : 38);
       const aX = px + 3 + (walking ? legSwing : 0);
       const bX = px + 13 - (walking ? legSwing : 0);
       // Far leg and foot.
