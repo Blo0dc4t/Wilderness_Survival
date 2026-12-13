@@ -1004,6 +1004,7 @@
     let tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false, woodSword: false, stoneSword: false };
     let keys = {};
     let jumpQueued = false, jumpBuffer = 0, coyoteTime = 0;
+    let trapdoorDropTimer = 0;
     let gameStarted = false, building = false;
     let selectedBuild = 0, selectedBlockRotation = 0;
     let day = 1, time = 480;
@@ -1661,7 +1662,7 @@
       stoneBrickSupportWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M18 9V55M32 9V55M46 9V55" stroke="#a5adb1" stroke-width="3"/>`,
       stoneBrickTriangle: `<path d="M0 64H64V0Z" fill="#737d83" stroke="#3e484e" stroke-width="2"/><path d="M12 52H60M24 40H60M36 28H60M48 16H60" stroke="#a5adb1" stroke-width="2"/>`,
       trapdoor: `<rect x="1" y="5" width="62" height="15" fill="#956039" stroke="#593c27" stroke-width="3"/><path d="M12 7V18M32 7V18M52 7V18" stroke="#d9b16d" stroke-width="2"/>`,
-      ladder: `<path d="M12 3V61M52 3V61M12 13H52M12 25H52M12 37H52M12 49H52" fill="none" stroke="#956039" stroke-width="6"/>`
+      ladder: `<path d="M8 -4V68M56 -4V68M8 8H56M8 24H56M8 40H56M8 56H56M8 72H56" fill="none" stroke="#956039" stroke-width="7" stroke-linecap="square"/><path d="M8 8H56M8 24H56M8 40H56M8 56H56" fill="none" stroke="#c18a53" stroke-width="2"/>`
     };
     const sharedWorldTypes = new Set(Object.keys(sharedItemSvg));
     const sharedWorldImageCache = {};
@@ -2752,7 +2753,7 @@
           if (st.sourceItem === "plankBlock") st.sourceItem = "plank";
           if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(st.type)) st.layer = "background";
           else if (st.type === "door") st.layer = "foreground";
-          else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(st.type)) st.layer = "decoration";
+          else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "ladder"].includes(st.type)) st.layer = "decoration";
         });
         enemies = d.enemies || [];
         groundDrops = (d.groundDrops || []).map(drop => ({ ...drop, item: drop.item === "plankBlock" ? "plank" : drop.item }));
@@ -2949,7 +2950,10 @@
       let speed = 190;
       let moving = false;
       const ladder=ladderNearActor(player),climbUp=!!(keys.w||keys.W||keys.KeyW||keys.ArrowUp),climbDown=!!(keys.s||keys.S||keys.KeyS||keys.ArrowDown);
-      const dropThrough=climbDown&&structures.some(st=>st.type==="trapdoor"&&Math.abs(st.x+TILE/2-(player.x+player.w/2))<18&&Math.abs(st.cellY-(player.y+player.h))<12);
+      const alignedTrapdoor=climbDown&&structures.some(st=>st.type==="trapdoor"&&Math.abs(st.x+TILE/2-(player.x+player.w/2))<22&&Math.abs(st.cellY-(player.y+player.h))<18);
+      if(alignedTrapdoor&&trapdoorDropTimer<=0)trapdoorDropTimer=.38;
+      const dropThrough=trapdoorDropTimer>0;
+      trapdoorDropTimer=Math.max(0,trapdoorDropTimer-dt);
 
       const leftHeld = !!(keys.a || keys.ArrowLeft || keys.KeyA);
       const rightHeld = !!(keys.d || keys.ArrowRight || keys.KeyD);
@@ -3729,7 +3733,7 @@
       for(let i=0;i<objects.length;i++){const o=objects[i];if(o.x>=viewLeft&&o.x<=viewRight&&o.y>=viewTop&&o.y<=viewBottom)drawObject(o);}
 
       // Foreground structures
-      for (let s of structures) { if (((s.layer || "foreground") !== "foreground" && s.layer !== "decoration") || s.x < viewLeft || s.x > viewRight || (s.cellY ?? s.y) < viewTop-TILE || (s.cellY ?? s.y) > viewBottom) continue;
+      for (let s of structures.slice().sort((a,b)=>(a.layer==="decoration"?0:1)-(b.layer==="decoration"?0:1))) { if (((s.layer || "foreground") !== "foreground" && s.layer !== "decoration") || s.x < viewLeft || s.x > viewRight || (s.cellY ?? s.y) < viewTop-TILE || (s.cellY ?? s.y) > viewBottom) continue;
         let x = s.x - camera.x, y = (s.cellY ?? s.y) - camera.y + TILE;
         if (drawSharedWorldItem(s, x, y)) continue;
         if (s.type === "supportWall") {
@@ -4218,7 +4222,7 @@
 
     function placementLayer(id) {
       if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(id)) return "background";
-      if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant"].includes(id)) return "decoration";
+      if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "ladder"].includes(id)) return "decoration";
       return "foreground";
     }
 
@@ -4226,9 +4230,7 @@
       return structures.some(st => {
         if (st.x !== cell.x || st.cellY !== cell.y) return false;
         const existingLayer = st.layer || "foreground";
-        return layer === "background"
-          ? existingLayer === "background"
-          : existingLayer !== "background";
+        return existingLayer === layer;
       });
     }
 
