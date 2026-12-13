@@ -496,6 +496,40 @@
       border-color: #fff;
     }
 
+    #equipmentPanel {
+      position: fixed;
+      right: 14px;
+      bottom: 16px;
+      z-index: 2;
+      width: 184px;
+      padding: 9px;
+      background: #101820e8;
+      border: 1px solid #829187;
+      border-radius: 7px;
+      pointer-events: auto;
+    }
+    .equipment-title {
+      color: #e5c98e;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 1.3px;
+      margin-bottom: 7px;
+    }
+    #equipmentSlots { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .equipment-slot {
+      min-width: 0;
+      padding: 6px 4px;
+      background: #26372e;
+      border: 1px solid #607568;
+      border-radius: 5px;
+      color: #fff;
+      font-size: 10px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .equipment-slot b { display: block; font-size: 17px; margin-bottom: 2px; }
+    .equipment-slot small { display: block; color: #c4d0c6; font-size: 9px; }
+    .equipment-slot:hover { border-color: #e5c98e; }
     #help {
       position: fixed;
       bottom: 12px;
@@ -784,6 +818,14 @@
         right: 12px;
       }
 
+      #equipmentPanel {
+        right: 8px;
+        bottom: 66px;
+        width: 150px;
+        padding: 6px;
+      }
+      #equipmentSlots { gap: 3px; }
+      .equipment-slot { padding: 4px 2px; font-size: 9px; }
       #help {
         max-width: 180px;
         font-size: 10px;
@@ -852,6 +894,10 @@
   </div>
 
   <div id="hotbar" aria-label="Hotbar"></div>
+  <div id="equipmentPanel" aria-label="Worn clothing">
+    <div class="equipment-title">WORN EQUIPMENT</div>
+    <div id="equipmentSlots"></div>
+  </div>
   <div id="itemTooltip" role="status" aria-live="polite"></div>
 
   <div id="chestPanel" class="hidden" style="position:fixed;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);background:#18231f;border:2px solid #718b79;border-radius:9px;padding:16px">
@@ -1002,6 +1048,7 @@
     };
 
     let tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false, woodSword: false, stoneSword: false };
+    let equippedClothing = { head: null, torso: null, legs: null, feet: null };
     let keys = {};
     let jumpQueued = false, jumpBuffer = 0, coyoteTime = 0;
     let trapdoorDropTimer = 0;
@@ -1072,7 +1119,11 @@
       { name: "Hearty meal", cost: { food: 1, berries: 2 }, output: "meal", station: "fire" },
       { name: "Small rucksack", cost: { wood: 4, fiber: 2 }, pack: 4, output: "smallPack" },
       { name: "Medium rucksack", cost: { wood: 7, fiber: 5 }, pack: 8, output: "mediumPack" },
-      { name: "Large rucksack", cost: { wood: 11, fiber: 8, ore: 2 }, pack: 16, output: "largePack" }
+      { name: "Large rucksack", cost: { wood: 11, fiber: 8, ore: 2 }, pack: 16, output: "largePack" },
+      { name: "Cloth cap", cost: { fiber: 2 }, output: "clothCap" },
+      { name: "Cloth tunic", cost: { fiber: 4 }, output: "clothTunic" },
+      { name: "Cloth trousers", cost: { fiber: 3 }, output: "clothTrousers" },
+      { name: "Cloth boots", cost: { fiber: 2 }, output: "clothBoots" }
     ];
     const RESOURCE_SLOTS = ["wood", "stone", "sticks", "sapling", "dirt", "fiber", "berries", "flowers", "ore", "food", "meal"];
     let bagSlots = Array(24).fill(null), hotbarSlots = Array(8).fill(null);
@@ -1092,7 +1143,8 @@
       stoneBrickFloor: "Stone brick floor", stoneBrickSupportWall: "Stone brick support wall", stoneBrickTriangle: "Stone triangular block", stoneBrickRoof: "Stone brick roof", trapdoor: "Wooden trapdoor", ladder: "Wooden ladder",
       chair: "Wooden chair", table: "Wooden table", plant: "Wooden plant pot",
       smallPack: "Small rucksack", mediumPack: "Medium rucksack",
-      largePack: "Large rucksack", triangle: "Wooden triangular block", woodSword: "Wooden sword", stoneSword: "Stone sword"
+      largePack: "Large rucksack", triangle: "Wooden triangular block", woodSword: "Wooden sword", stoneSword: "Stone sword",
+      clothCap: "Cloth cap", clothTunic: "Cloth tunic", clothTrousers: "Cloth trousers", clothBoots: "Cloth boots"
     };
     const itemIcons = {
       wood: "🪵", stone: "🪨", sticks: "🥢", sapling: "🌱", dirt: "🟫", fiber: "🌿",
@@ -1104,7 +1156,8 @@
       bench: "🪚", stoneBench: "🪨", stoneBrickWall: "🧱", stoneBrickFloor: "🧱", stoneBrickSupportWall: "🧱", stoneBrickTriangle: "◢", stoneBrickRoof: "🔺", trapdoor: "▱", ladder: "🪜",
       chair: "🪑", table: "🪑", plant: "🪴",
       plank: "🪵", woodBlock: "🪵", smallPack: "🎒", mediumPack: "🎒",
-      largePack: "🎒", triangle: "◢", woodSword: "🗡️", stoneSword: "⚔️"
+      largePack: "🎒", triangle: "◢", woodSword: "🗡️", stoneSword: "⚔️",
+      clothCap: "🧢", clothTunic: "👕", clothTrousers: "👖", clothBoots: "🥾"
     };
 
     function surfaceAt(x) {
@@ -1618,6 +1671,37 @@
       return r.tool || r.structure || r.output || (r.food ? "food" : null);
     }
 
+    const clothingSlots = { clothCap: "head", clothTunic: "torso", clothTrousers: "legs", clothBoots: "feet" };
+    const clothingLabels = { head: "Head", torso: "Torso", legs: "Legs", feet: "Feet" };
+    function renderEquipment() {
+      const el = document.getElementById("equipmentSlots");
+      if (!el) return;
+      el.innerHTML = Object.entries(clothingLabels).map(([slot, label]) => {
+        const item = equippedClothing[slot];
+        return `<button class="equipment-slot" onclick="unequipClothing('${slot}')"><b>${item ? (itemIcons[item] || "·") : "—"}</b>${label}<small>${item ? itemNames[item] : "Empty"} · click to remove</small></button>`;
+      }).join("");
+    }
+    function equipClothing(item) {
+      const slot = clothingSlots[item];
+      if (!slot || itemCount(item) < 1) return false;
+      const previous = equippedClothing[slot];
+      if (previous) setItemCount(previous, itemCount(previous) + 1);
+      setItemCount(item, itemCount(item) - 1);
+      equippedClothing[slot] = item;
+      show(`Equipped ${itemNames[item]}.`);
+      updateUI();
+      saveWorld();
+      return true;
+    }
+    function unequipClothing(slot) {
+      const item = equippedClothing[slot];
+      if (!item) return;
+      setItemCount(item, itemCount(item) + 1);
+      equippedClothing[slot] = null;
+      updateUI();
+      saveWorld();
+    }
+
     function itemCount(id) {
       if (!id) return 0;
       return Object.prototype.hasOwnProperty.call(inv, id) ? (inv[id] || 0) : (craftedCounts[id] || 0);
@@ -1904,6 +1988,7 @@
       updateHUD();
       renderSlots();
       renderRecipes();
+      renderEquipment();
       const info = document.getElementById("queueInfo");
       if (info) {
         info.textContent = selectedRecipe >= 0
@@ -1963,6 +2048,13 @@
         show(made ? `Crafted ${made} ${r.name}${made === 1 ? "" : "s"}.` : (r.tool && tools[r.tool] ? "You already have this tool." : "Not enough materials to craft this."));
         selectedRecipe = -1;
         queuedCrafts = 0;
+        updateUI();
+        saveWorld();
+        return;
+      }
+      if (clothingSlots[slots[index]]) {
+        equipClothing(slots[index]);
+        slots[index] = null;
         updateUI();
         saveWorld();
         return;
@@ -2728,7 +2820,7 @@
           terrainBlocks: [...terrainBlocks], minedTerrain: [...minedTerrain],
           player, inv, tools, day, time,
           craftedCounts: Object.fromEntries(Object.entries(craftedCounts).filter(([id]) => id !== "benchUnlocked" && itemNames[id])),
-          bagSlots, hotbarSlots, activeHotbar, worldSettings
+          bagSlots, hotbarSlots, activeHotbar, worldSettings, equippedClothing
         };
         localStorage.setItem('wildernessSaveV7', JSON.stringify(data));
       } catch (e) {
@@ -2775,6 +2867,7 @@
         hotbarSlots = Array.isArray(d.hotbarSlots) ? d.hotbarSlots.slice(0, 8).map(id => id === "plankBlock" ? "plank" : id) : Array(8).fill(null);
         while (hotbarSlots.length < 8) hotbarSlots.push(null);
         activeHotbar = Number.isInteger(d.activeHotbar) ? d.activeHotbar : 0;
+        equippedClothing = { head: null, torso: null, legs: null, feet: null, ...(d.equippedClothing || {}) };
         worldSettings = { weightLimits: true, structuralCollapse: true, automaticFelling: true, ...(d.worldSettings || {}) };
         pendingWorldSettings = { ...worldSettings };
         repairWildlifePositions();
@@ -4016,57 +4109,63 @@
         ctx.restore();
       }
 
-      // Player: distinct low crouch pose with a subtle alternating shuffle when moving.
+      // Player assembled from separate body parts so equipment can be layered by region.
       let px = player.x - camera.x, py = player.y - camera.y;
-      if (player.crouching) {
-        const shuffle = player.ground && Math.abs(player.vx) > 8 ? Math.sin(performance.now() / 85) * 1.5 : 0;
-        ctx.fillStyle = "#304a3c";
-        ctx.fillRect(px + 1, py + 9 + shuffle, 22, 13);
-        ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(px + (player.facing === 1 ? 8 : 1), py + 1 + shuffle, 15, 13);
-        ctx.fillStyle = "#49392c";
-        ctx.fillRect(px + (player.facing === 1 ? 7 : 1), py + shuffle, 17, 5);
-        ctx.fillStyle = "#242b28";
-        ctx.fillRect(px + (player.facing === 1 ? 19 : 5), py + 5 + shuffle, 3, 3);
-        ctx.fillStyle = "#3c3029";
-        ctx.fillRect(px + 2 + shuffle, py + 19, 9, 5);
-        ctx.fillRect(px + 12 - shuffle, py + 19, 9, 5);
-      } else {
-        // A compact two-step walk: feet alternate visibly while the torso stays steady.
-        const walking = Math.abs(player.vx) > 8;
-        const phase = performance.now() / 170;
-        const step = walking ? Math.sin(phase) : 0;
-        // Gentle breathing while idle: a small rise and fall of the head and torso.
-        const idleBob = !walking && player.ground ? Math.sin(performance.now() / 430) * 1.4 : 0;
-        const bodyOffset = idleBob;
-        const footBaseY = py + player.h - 7;
-        const facing = player.facing === 1 ? 1 : -1;
-        const aLift = walking ? Math.max(0, step) * 4 : 0;
-        const bLift = walking ? Math.max(0, -step) * 4 : 0;
-        // The feet overlap slightly so their front/back order is actually visible.
-        const aX = px + 3 + (walking && step > 0 ? facing * 3 : 0);
-        const bX = px + 11 + (walking && step < 0 ? facing * 3 : 0);
-        const aY = footBaseY - aLift;
-        const bY = footBaseY - bLift;
-        const aIsFront = walking ? step > 0 : false;
-
-        // Rear foot first, followed by the body, then the nearer/front foot.
-        ctx.fillStyle = "#302820";
-        ctx.fillRect(aIsFront ? bX : aX, aIsFront ? bY : aY, 10, 7);
-
-        ctx.fillStyle = "#304a3c";
-        ctx.fillRect(px, py + 12 + bodyOffset, player.w, player.h - 19);
-        ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(px + 3, py + bodyOffset, 18, 18);
-        ctx.fillStyle = "#49392c";
-        ctx.fillRect(px + 2, py + bodyOffset, 20, 6);
-        ctx.fillStyle = "#242b28";
-        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7 + bodyOffset, 4, 4);
-
-        ctx.fillStyle = "#3c3029";
-        ctx.fillRect(aIsFront ? aX : bX, aIsFront ? aY : bY, 10, 7);
+      const walking = Math.abs(player.vx) > 8 && player.ground && !player.crouching;
+      const phase = performance.now() / 170;
+      const step = walking ? Math.sin(phase) : 0;
+      const torsoBob = walking ? Math.abs(step) * 2 : (!player.crouching && player.ground ? Math.sin(performance.now() / 430) * 1.1 : 0);
+      const legSwing = walking ? Math.sin(phase) * 2.2 : 0;
+      const footLiftA = walking ? Math.max(0, step) * 2.5 : 0;
+      const footLiftB = walking ? Math.max(0, -step) * 2.5 : 0;
+      const face = player.facing === 1 ? 1 : -1;
+      const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
+      const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
+      const bodyY = py + (player.crouching ? 5 : 0);
+      const torsoY = bodyY + 14 + torsoBob;
+      const headY = bodyY + torsoBob;
+      const legY = bodyY + 28;
+      const footY = bodyY + 38;
+      const aX = px + 3 + (walking ? legSwing : 0);
+      const bX = px + 13 - (walking ? legSwing : 0);
+      // Far leg and foot.
+      ctx.fillStyle = legItem ? "#526b82" : "#3c3029";
+      ctx.fillRect(bX, legY + (walking ? footLiftA : 0), 7, 10);
+      ctx.fillStyle = feetItem ? "#76543a" : "#302820";
+      ctx.fillRect(bX - 1, footY - footLiftA, 9, 5);
+      // Torso and tunic.
+      ctx.fillStyle = torsoItem ? "#647f9b" : "#304a3c";
+      ctx.fillRect(px + 5, torsoY, 14, 15);
+      if (torsoItem) {
+        ctx.fillStyle = "#9bb3c5";
+        ctx.fillRect(px + 7, torsoY + 2, 10, 2);
       }
-      for(const fx of playerActionEffects){
+      // Separate arms, drawn on either side of the torso.
+      ctx.fillStyle = torsoItem ? "#647f9b" : "#304a3c";
+      ctx.fillRect(px + 1, torsoY + 2, 5, 12);
+      ctx.fillRect(px + 18, torsoY + 2, 5, 12);
+      ctx.fillStyle = "#d5aa7c";
+      ctx.fillRect(px + 1, torsoY + 12, 5, 3);
+      ctx.fillRect(px + 18, torsoY + 12, 5, 3);
+      // Near leg and foot; independent of the torso so neither can sink into it.
+      ctx.fillStyle = legItem ? "#526b82" : "#49392c";
+      ctx.fillRect(aX, legY + (walking ? footLiftB : 0), 7, 10);
+      ctx.fillStyle = feetItem ? "#76543a" : "#3c3029";
+      ctx.fillRect(aX - 1, footY - footLiftB, 9, 5);
+      // Distinct head, hair and face.
+      ctx.fillStyle = "#d5aa7c";
+      ctx.fillRect(px + 5, headY + 1, 14, 13);
+      ctx.fillStyle = "#49392c";
+      ctx.fillRect(px + 4, headY, 16, 5);
+      ctx.fillStyle = "#242b28";
+      ctx.fillRect(px + (face === 1 ? 15 : 5), headY + 7, 3, 3);
+      if (headItem) {
+        ctx.fillStyle = "#8b6745";
+        ctx.fillRect(px + 3, headY - 2, 18, 5);
+        ctx.fillRect(px + 7, headY - 5, 10, 4);
+      }
+      // Simple attack/mining arm overlay remains anchored to the player as before.
+            for(const fx of playerActionEffects){
         // Keep the hand anchored at the same distance for mining and combat;
         // only the swing arc differs between actions.
         const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=24,cx=px+player.w/2,cy=py+player.h/2;
