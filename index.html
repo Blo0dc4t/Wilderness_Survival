@@ -2339,40 +2339,61 @@
     }
 
     const soundLastPlayed = Object.create(null);
+    function soundNoise(ac,n,duration,volume,filterType,frequency,endFrequency){
+      const length=Math.max(1,Math.floor(ac.sampleRate*duration)),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);
+      for(let i=0;i<length;i++){const t=i/length;data[i]=(Math.random()*2-1)*Math.pow(1-t,filterType==="lowpass"?1.35:.8);}
+      const source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();
+      source.buffer=buffer;filter.type=filterType;filter.frequency.setValueAtTime(frequency,n);filter.frequency.exponentialRampToValueAtTime(Math.max(40,endFrequency),n+duration);
+      gain.gain.setValueAtTime(volume,n);gain.gain.exponentialRampToValueAtTime(.0001,n+duration);
+      source.connect(filter);filter.connect(gain);gain.connect(ac.destination);source.start(n);source.stop(n+duration);
+    }
+    function soundMaterialForType(type){
+      if(/tree|wood|plank|door|bench|chest|log|ladder|floor|roof|chair|table|trapdoor/i.test(type))return "wood";
+      if(/stone|rock|ore|brick/i.test(type))return "stone";
+      if(/dirt|soil/i.test(type))return "dirt";
+      if(/leaf|grass|plant|flower|berry|fiber/i.test(type))return "grass";
+      return "wood";
+    }
     function playSound(kind,material="grass"){
       try{
         const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-        if(!audioContext)audioContext=new C();
-        const ac=audioContext,n=ac.currentTime;
-        if(soundLastPlayed[kind]!==undefined&&n-soundLastPlayed[kind]<.09)return;
+        if(!audioContext)audioContext=new C();const ac=audioContext,n=ac.currentTime;
+        const cooldown=kind==="swing"?.16:kind==="step"?.12:.07;
+        if(soundLastPlayed[kind]!==undefined&&n-soundLastPlayed[kind]<cooldown)return;
         soundLastPlayed[kind]=n;
-        if(kind==="grass"){
-          const length=Math.floor(ac.sampleRate*.16),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);
-          for(let i=0;i<length;i++){const fade=1-i/length;data[i]=(Math.random()*2-1)*fade;}
-          const source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();
-          source.buffer=buffer;filter.type="lowpass";filter.frequency.setValueAtTime(1050,n);filter.frequency.exponentialRampToValueAtTime(420,n+.16);
-          gain.gain.setValueAtTime(.014,n);gain.gain.exponentialRampToValueAtTime(.0001,n+.16);
-          source.connect(filter);filter.connect(gain);gain.connect(ac.destination);source.start(n);source.stop(n+.16);return;
+        if(kind==="step"||kind==="grass"||kind==="dirt"||kind==="stone"||kind==="wood"){
+          const surface=kind==="step"?material:kind;
+          if(surface==="grass"){soundNoise(ac,n,.24,.018,"lowpass",1450,480);soundNoise(ac,n+.035,.18,.008,"bandpass",850,360);return;}
+          if(surface==="dirt"){soundNoise(ac,n,.13,.014,"lowpass",620,180);return;}
+          if(surface==="wood"){soundNoise(ac,n,.075,.018,"bandpass",1250,300);const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.setValueAtTime(105,n);o.frequency.exponentialRampToValueAtTime(58,n+.12);g.gain.setValueAtTime(.018,n);g.gain.exponentialRampToValueAtTime(.0001,n+.13);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.13);return;}
+          soundNoise(ac,n,.11,.025,"highpass",2400,650);const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.setValueAtTime(720,n);o.frequency.exponentialRampToValueAtTime(230,n+.09);g.gain.setValueAtTime(.014,n);g.gain.exponentialRampToValueAtTime(.0001,n+.1);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.1);return;
         }
-        const o=ac.createOscillator(),g=ac.createGain(),tones={dirt:95,stone:220,wood:125,mine:180,place:105,attack:270,death:85};
-        o.type="triangle";o.frequency.setValueAtTime(tones[kind]||tones[material]||145,n);o.frequency.exponentialRampToValueAtTime(55,n+.09);
-        const footstep=["dirt","stone","wood"].includes(kind);
-        g.gain.setValueAtTime(footstep?.023:.045,n);g.gain.exponentialRampToValueAtTime(.0001,n+.1);
-        o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.1);
+        if(kind==="swing"){soundNoise(ac,n,.12,.009,"bandpass",900,260);return;}
+        if(kind==="break"||kind==="place"){
+          if(material==="grass"){soundNoise(ac,n,.22,kind==="place"?.025:.035,"lowpass",1250,260);return;}
+          if(material==="dirt"){soundNoise(ac,n,.18,kind==="place"?.035:.045,"lowpass",850,110);return;}
+          if(material==="wood"){soundNoise(ac,n,.11,kind==="place"?.035:.05,"bandpass",1500,260);const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.setValueAtTime(kind==="place"?145:115,n);o.frequency.exponentialRampToValueAtTime(48,n+.16);g.gain.setValueAtTime(.035,n);g.gain.exponentialRampToValueAtTime(.0001,n+.16);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.16);return;}
+          soundNoise(ac,n,.16,kind==="place"?.045:.065,"highpass",3300,500);const o=ac.createOscillator(),g=ac.createGain();o.type="square";o.frequency.setValueAtTime(kind==="place"?520:390,n);o.frequency.exponentialRampToValueAtTime(95,n+.13);g.gain.setValueAtTime(.018,n);g.gain.exponentialRampToValueAtTime(.0001,n+.14);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.14);return;
+        }
+        if(kind==="attack"||kind==="death"){soundNoise(ac,n,.14,.035,"lowpass",700,100);return;}
+        const o=ac.createOscillator(),g=ac.createGain(),tones={mine:180,attack:270,death:85};
+        o.type="triangle";o.frequency.setValueAtTime(tones[kind]||145,n);o.frequency.exponentialRampToValueAtTime(55,n+.09);g.gain.setValueAtTime(.025,n);g.gain.exponentialRampToValueAtTime(.0001,n+.1);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.1);
       }catch(_){}
     }
     function footstepMaterial(){const col=Math.floor((player.x+player.w/2)/TILE),row=Math.floor((player.y+player.h+2)/TILE),st=structures.find(v=>v.x===col*TILE&&v.cellY===row*TILE&&["floor","plankFloor","stoneBrickFloor","woodBlock","plank","stoneBrickBlock"].includes(v.type));if(st)return ["floor","plankFloor","woodBlock","plank"].includes(st.type)?"wood":"stone";const surface=terrain[Math.max(0,Math.min(WORLD_TILES-1,col))]||row;return row>=surface+5?"stone":row>surface?"dirt":"grass";}
     function spawnAnimalDeathFragments(e){const c=e.type==="deer"?"#a97848":e.type==="rabbit"?"#b8b2a2":"#61775c",parts=[[.16,.28,.5,.46],[.64,.12,.24,.3],[.1,.68,.17,.27],[.48,.68,.17,.27],[.78,.57,.14,.27]];for(const q of parts){const a=Math.random()*Math.PI*2,v=75+Math.random()*155;deathFragments.push({x:e.x+e.w*q[0],y:e.y+e.h*q[1],w:Math.max(5,e.w*q[2]),h:Math.max(5,e.h*q[3]),color:c,vx:Math.cos(a)*v,vy:-65-Math.random()*145,rotation:0,spin:(Math.random()-.5)*7,life:0,ttl:1.3+Math.random()*.4});}playSound("death");}
-    function addPlayerActionEffect(kind,point=null){const cx=player.x+player.w/2,cy=player.y+player.h/2,dx=point?point.x-cx:player.facing*50,face=Math.abs(dx)>.5?(dx>0?1:-1):player.facing;player.facing=face;playerActionEffects.length=0;playerActionEffects.push({kind,tool:selectedItem(),point:point?{x:point.x,y:point.y}:null,face,life:0,duration:kind==="attack" ? .52 : .42});playSound(kind==="mine"?"mine":kind==="place"?"place":"attack");}
+    function addPlayerActionEffect(kind,point=null,material="wood"){const cx=player.x+player.w/2,cy=player.y+player.h/2,dx=point?point.x-cx:player.facing*50,face=Math.abs(dx)>.5?(dx>0?1:-1):player.facing;player.facing=face;playerActionEffects.length=0;playerActionEffects.push({kind,tool:selectedItem(),point:point?{x:point.x,y:point.y}:null,face,life:0,duration:kind==="attack" ? .52 : .42});playSound(kind==="mine"?"swing":kind==="place"?"place":"attack",material);}
     function digTarget(target) {
       if (!target || !canReach(mouseWorld)) return false;
       const type = target.type;
-      addPlayerActionEffect("mine",mouseWorld);
+      addPlayerActionEffect("mine",mouseWorld,soundMaterialForType(target.type));
       if (!toolIsCorrect(type)) {
         show(type === "tree" ? "Select an axe in your hotbar to chop trees." : type === "rock" || type === "dirt" || type === "stone" ? "Select a pickaxe in your hotbar to mine this." : type === "ore" ? "Select a stone pickaxe to mine ore." : "Select a tool in your hotbar to break this block.");
         return false;
       }
       const obj = target.ref;
+      const impactMaterial = soundMaterialForType(type);
+      playSound("break",impactMaterial);
       const dropOriginX = obj.x + 16;
       const dropOriginY = target.kind === "structure" ? obj.cellY + 16 : (obj.cellY ?? obj.y) - 10;
       const drop = (item, count = 1, x = dropOriginX, y = dropOriginY) => spawnDrop(item, x, y, count);
@@ -3116,7 +3137,7 @@
 
       if (moving && player.stamina > 0) player.stamina = Math.max(0, player.stamina - 3 * dt);
       else player.stamina = Math.min(100, player.stamina + 9 * dt);
-      if(player.ground&&player.inputDirection){footstepTimer-=dt;if(footstepTimer<=0){playSound(footstepMaterial());footstepTimer=player.crouching ? .62 : .38;}}else footstepTimer=Math.min(footstepTimer,.12);
+      if(player.ground&&player.inputDirection){footstepTimer-=dt;if(footstepTimer<=0){playSound("step",footstepMaterial());footstepTimer=player.crouching ? .62 : .38;}}else footstepTimer=Math.min(footstepTimer,.12);
 
       if ((jumpQueued || jumpBuffer > 0) && (player.ground || coyoteTime > 0)) {
         player.vy = -460;
@@ -4507,7 +4528,7 @@
         return false;
       }
       structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, hingeLeft: id === "door" ? player.x + player.w / 2 > cell.x + TILE / 2 : false, rotation: (id === "triangle" || id === "stoneBrickTriangle") ? selectedBlockRotation : 0 });
-      addPlayerActionEffect("place",point);
+      addPlayerActionEffect("place",point,soundMaterialForType(id));
       checkStructuralIntegrity();
       setItemCount(id, itemCount(id) - 1);
       if (itemCount(id) <= 0) hotbarSlots[activeHotbar] = null;
