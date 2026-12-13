@@ -4112,7 +4112,7 @@
       const activeAction = [...playerActionEffects].reverse().find(fx => fx.life > 0);
       const actionActive = !!activeAction;
       const walking = inputMoving && player.ground;
-      const sideFacing = inputMoving || actionActive;
+      const sideFacing = inputMoving || moving || actionActive;
       const now = performance.now();
       const phase = now / (crouched ? 230 : 190);
       const step = inputMoving ? Math.sin(phase) : (crouched ? Math.sin(phase) * 0.45 : 0);
