@@ -3531,6 +3531,7 @@
         }
       }
 
+      const viewLeft=camera.x-96, viewRight=camera.x+W+96, viewTop=camera.y-220, viewBottom=camera.y+H+100;
       // Background structures
       for (let s of structures) { if ((s.layer || "foreground") !== "background" || s.x < viewLeft || s.x > viewRight || (s.cellY ?? s.y) < viewTop-TILE || (s.cellY ?? s.y) > viewBottom) continue;
         let x = s.x - camera.x, y = (s.cellY ?? s.y) - camera.y + TILE;
@@ -3725,7 +3726,6 @@
       }
 
       // World objects
-      const viewLeft=camera.x-96, viewRight=camera.x+W+96, viewTop=camera.y-220, viewBottom=camera.y+H+100;
       for(let i=0;i<objects.length;i++){const o=objects[i];if(o.x>=viewLeft&&o.x<=viewRight&&o.y>=viewTop&&o.y<=viewBottom)drawObject(o);}
 
       // Foreground structures
