@@ -4298,7 +4298,8 @@
       return true;
     }
 
-    canvas.addEventListener("contextmenu", e => e.preventDefault());
+      // Suppress the browser context menu across the game UI while preserving right-click gameplay actions.
+      document.addEventListener("contextmenu", e => e.preventDefault());
 
     canvas.addEventListener("wheel", e => {
       if (!gameStarted || dead || !document.getElementById("inventory").classList.contains("hidden")) return;
