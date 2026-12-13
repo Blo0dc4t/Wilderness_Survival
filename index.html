@@ -4032,27 +4032,30 @@
         ctx.fillRect(px + 2 + shuffle, py + 19, 9, 5);
         ctx.fillRect(px + 12 - shuffle, py + 19, 9, 5);
       } else {
-        // Keep the body still while the feet make a small, clear two-step walk.
-        const walking = player.ground && Math.abs(player.vx) > 8;
-        const phase = performance.now() / 190;
+        // A compact two-step walk: feet alternate visibly while the torso stays steady.
+        const walking = Math.abs(player.vx) > 8;
+        const phase = performance.now() / 170;
         const step = walking ? Math.sin(phase) : 0;
-        // A gentle breathing motion gives the stationary player a simple idle.
-        const idleBob = player.ground && !walking ? Math.sin(performance.now() / 520) * 0.8 : 0;
-        const bodyOffset = walking ? 0 : idleBob;
-        const footBaseY = py + player.h - 6 + bodyOffset;
+        // Gentle breathing while idle: a small rise and fall of the head and torso.
+        const idleBob = !walking && player.ground ? Math.sin(performance.now() / 430) * 1.4 : 0;
+        const bodyOffset = idleBob;
+        const footBaseY = py + player.h - 7;
         const facing = player.facing === 1 ? 1 : -1;
-        const aLift = walking ? Math.max(0, step) * 2 : 0;
-        const bLift = walking ? Math.max(0, -step) * 2 : 0;
-        const aX = px + 2 + (walking && step > 0 ? facing * 1.5 : 0);
-        const bX = px + 14 + (walking && step < 0 ? facing * 1.5 : 0);
+        const aLift = walking ? Math.max(0, step) * 4 : 0;
+        const bLift = walking ? Math.max(0, -step) * 4 : 0;
+        // The feet overlap slightly so their front/back order is actually visible.
+        const aX = px + 3 + (walking && step > 0 ? facing * 3 : 0);
+        const bX = px + 11 + (walking && step < 0 ? facing * 3 : 0);
+        const aY = footBaseY - aLift;
+        const bY = footBaseY - bLift;
+        const aIsFront = walking ? step > 0 : false;
 
-        // Draw the rear foot first, then the body, then the front foot.
+        // Rear foot first, followed by the body, then the nearer/front foot.
         ctx.fillStyle = "#302820";
-        if (walking && step < 0) ctx.fillRect(aX, footBaseY - aLift, 8, 6);
-        else ctx.fillRect(bX, footBaseY - bLift, 8, 6);
+        ctx.fillRect(aIsFront ? bX : aX, aIsFront ? bY : aY, 10, 7);
 
         ctx.fillStyle = "#304a3c";
-        ctx.fillRect(px, py + 12 + bodyOffset, player.w, player.h - 18);
+        ctx.fillRect(px, py + 12 + bodyOffset, player.w, player.h - 19);
         ctx.fillStyle = "#d5aa7c";
         ctx.fillRect(px + 3, py + bodyOffset, 18, 18);
         ctx.fillStyle = "#49392c";
@@ -4061,8 +4064,7 @@
         ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7 + bodyOffset, 4, 4);
 
         ctx.fillStyle = "#3c3029";
-        if (walking && step < 0) ctx.fillRect(bX, footBaseY - bLift, 8, 6);
-        else ctx.fillRect(aX, footBaseY - aLift, 8, 6);
+        ctx.fillRect(aIsFront ? aX : bX, aIsFront ? aY : bY, 10, 7);
       }
       for(const fx of playerActionEffects){
         // Keep the hand anchored at the same distance for mining and combat;
