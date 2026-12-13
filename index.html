@@ -1351,7 +1351,7 @@
     }
     function addTreeBlocks(x, groundY, treeId, style=0) {
       for(let i=0;i<4;i++) objects.push({x,y:groundY-i*TILE,cellY:groundY-i*TILE,type:"treeWood",treeId,hp:2});
-      const crownY=groundY-3*TILE;
+      const crownY=groundY-4*TILE;
       for(const [ox,oy] of [[-1,0],[0,0],[1,0],[-2,1],[-1,1],[1,1],[2,1],[-1,-1],[0,-1],[1,-1]]) objects.push({x:x+ox*TILE,y:crownY-oy*TILE,cellY:crownY-oy*TILE,type:"treeLeaf",treeId,leafStyle:style,hp:1});
     }
 
