@@ -2003,7 +2003,10 @@
 
     function renderRecipes() {
       const search = (document.getElementById("craftSearch")?.value || "").trim().toLowerCase();
-      if (selectedRecipe >= 0) queuedCrafts = Math.min(queuedCrafts, maxCraftable(recipes[selectedRecipe]));
+      if (selectedRecipe >= 0) {
+        const maximum = maxCraftable(recipes[selectedRecipe]);
+        queuedCrafts = maximum > 0 ? Math.max(1, Math.min(queuedCrafts || 1, maximum)) : 0;
+      }
       const list = recipes.map((r, i) => ({ r, i })).filter(({ r }) =>
         `${r.name} ${Object.entries(r.cost).map(([k, v]) => v + " " + k).join(" ")}`.toLowerCase().includes(search)
       );
