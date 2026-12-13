@@ -1383,7 +1383,8 @@
       if (tree.treeType === "spruce") tree.trunkWidth = 1;
       tree.trunkBlocks = Array.from({ length: tree.trunkHeight }, (_, row) => row);
 
-      // Always rebuild foliage: this also upgrades trees already stored in older saves.
+      // Generate foliage once; preserve harvested gaps when loading a save.
+      const regenerateLeaves = tree.leafBlocksVersion !== 2 || !Array.isArray(tree.leafBlocks);
       const leaves = [];
       const add = (col, row) => {
         if (row >= 0 && !leaves.some(block => block.x === col && block.y === row)) leaves.push({ x: col, y: row });
@@ -1430,7 +1431,8 @@
           for (let col = Math.floor(centre - layer.radius); col <= Math.ceil(centre + layer.radius); col++) add(col, layer.y);
         }
       }
-      tree.leafBlocks = leaves;
+      if (regenerateLeaves) tree.leafBlocks = leaves;
+      tree.leafBlocksVersion = 2;
       tree.leafStyle = tree.treeType === "spruce" ? 0 : tree.treeType === "birch" ? 1 : 2;
       tree.growth = 1;
       return tree;
@@ -1626,10 +1628,12 @@
     }
 
     const sharedItemSvg = {
-      woodAxe: `<path d="M18 57 43 12" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M13 10 43 9 52 24 34 38 18 27Z" fill="#b77a3e" stroke="#56351f" stroke-width="3"/><path d="m13 10 12 4-8 13-8-4Z" fill="#e0aa68"/>`,
+      woodAxe: `<path d="M18 59 43 12" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M37 7Q55 5 61 20L45 42 29 29 32 13Z" fill="#a66b3d" stroke="#56351f" stroke-width="3"/><path d="m47 9 13 11-15 22-9-13Z" fill="#d49a5d"/>`,
       woodPickaxe: `<path d="M30 59 34 13" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M7 20Q31 2 58 17L51 29Q32 20 13 34Z" fill="#b77a3e" stroke="#56351f" stroke-width="3"/><path d="m7 20 14-11-5 25Z M58 17 46 8l5 26Z" fill="#e0aa68"/>`,
       axe: `<path d="M18 59 43 12" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M37 7Q55 5 61 20L45 42 29 29 32 13Z" fill="#8d999f" stroke="#3f4b52" stroke-width="3"/><path d="m47 9 13 11-15 22-9-13Z" fill="#dce3e5"/>`,
       pickaxe: `<path d="M30 60 34 14" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M5 20Q31 1 60 16L52 30Q32 20 12 35Z" fill="#87949b" stroke="#3f4b52" stroke-width="3"/><path d="m5 20 15-12-5 27Z M60 16 45 7l7 28Z" fill="#dce3e5"/>`,
+      woodSword: `<path d="M29 57 34 29" stroke="#704322" stroke-width="7" stroke-linecap="round"/><path d="M34 31 20 14 27 5 44 23 38 31Z" fill="#b77a3e" stroke="#56351f" stroke-width="3"/><path d="m27 5 17 18-6 1L24 9Z" fill="#e0aa68"/><path d="m24 27 17 9-4 5-17-9Z" fill="#704322" stroke="#56351f" stroke-width="2"/>`,
+      stoneSword: `<path d="M29 57 34 29" stroke="#704322" stroke-width="7" stroke-linecap="round"/><path d="M34 31 20 14 27 5 44 23 38 31Z" fill="#aeb8c4" stroke="#3f4b52" stroke-width="3"/><path d="m27 5 17 18-6 1L24 9Z" fill="#e0e5e8"/><path d="m24 27 17 9-4 5-17-9Z" fill="#704322" stroke="#3f4b52" stroke-width="2"/>`,
       stoneBench: `<path d="M7 24H57V34H7Z" fill="#727b80" stroke="#303a40" stroke-width="3"/><path d="M12 34H20V59H12ZM45 34H53V59H45Z" fill="#59636a" stroke="#303a40" stroke-width="2"/><path d="M14 18H50V24H14Z" fill="#aab1b4" stroke="#59636a" stroke-width="2"/><path d="M24 11 33 5 42 12 35 19Z" fill="#858f95" stroke="#3f4b52" stroke-width="2"/>`,
       stoneBrickWall: `<rect x="5" y="7" width="54" height="50" fill="#737d83" stroke="#3e484e" stroke-width="3"/><path d="M7 23H57M7 40H57M24 8V23M43 24V40M18 41V56" stroke="#a5adb1" stroke-width="3"/>`,
       stoneBrickFloor: `<rect x="0" y="0" width="64" height="64" fill="#737d83" stroke="#3e484e" stroke-width="4"/><path d="M2 21H62M2 43H62M24 1V21M43 22V43M18 44V63" stroke="#a5adb1" stroke-width="3"/>`,
@@ -2002,8 +2006,10 @@
         const o = objects[i], x = o.x, y = o.y;
         let hit = false;
         if (o.type === "tree") {
-          const cellX = Math.floor(point.x / TILE) * TILE;
-          const column = Math.floor((cellX - o.x) / TILE);
+          const column = Math.floor((point.x - o.x) / TILE);
+          const leafRow = Math.floor((o.y - point.y - 0.001) / TILE);
+          const leaf = (o.leafBlocks || []).find(block => block.x === column && block.y === leafRow);
+          if (leaf) return { type: "treeLeaf", x: o.x + column * TILE, y: o.y - leafRow * TILE, treeRef: o, leafRef: leaf };
           const width = o.trunkWidth || 1;
           const height = o.trunkHeight || (o.trunkBlocks || [0,1,2,3]).length;
           if (column >= 0 && column < width) {
@@ -2043,8 +2049,8 @@
     }
 
     function requiredToolFor(type) {
-      if (type === "treeTrunk" || type === "tree") return ["woodAxe", "axe"];
-      if (type === "dirt" || type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
+      if (type === "treeTrunk" || type === "tree" || type === "treeLeaf" || type === "dirt") return [];
+      if (type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
       if (type === "rock") return ["woodPickaxe", "pickaxe"];
       if (type === "ore") return ["pickaxe"];
       if (["stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickFloor","stoneBrickRoof","stoneBrickTriangle"].includes(type)) return ["woodPickaxe", "pickaxe"];
@@ -2060,11 +2066,12 @@
     function digInterval(o) {
       const tool = selectedTool();
       if (o?.type === "treeTrunk" || o?.type === "tree") {
-        if (tool === "axe") return .75;
-        if (tool === "woodAxe") return 1.05;
-        return 1.2;
+        if (tool === "axe") return .55;
+        if (tool === "woodAxe") return .85;
+        return 3.0;
       }
-      if (o?.type === "dirt") return tool === "pickaxe" ? .65 : 1.0;
+      if (o?.type === "treeLeaf") return tool === "axe" ? .45 : tool === "woodAxe" ? .7 : 2.0;
+      if (o?.type === "dirt") return tool === "pickaxe" ? .65 : tool === "woodPickaxe" ? 1.0 : 3.8;
       if (o?.type === "stone") return tool === "pickaxe" ? .85 : 1.15;
       if (o?.type === "rock") {
         if (tool === "pickaxe") return .8;
@@ -2097,6 +2104,7 @@
     function getDigTarget(point) {
       const o = hitObject(point);
       if (o) {
+        if (o.type === "treeLeaf") return { kind: "leaf", ref: o.treeRef, leaf: o.leafRef, type: "treeLeaf" };
         if (o.type === "tree") return { kind: "structure", ref: o, type: "treeTrunk" };
         return { kind: "object", ref: o, type: o.type };
       }
@@ -2247,7 +2255,16 @@
       const dropOriginX = obj.x + 16;
       const dropOriginY = target.kind === "structure" ? obj.cellY + 16 : (obj.cellY ?? obj.y) - 10;
       const drop = (item, count = 1, x = dropOriginX, y = dropOriginY) => spawnDrop(item, x, y, count);
-      if (target.kind === "object") {
+      if (target.kind === "leaf") {
+        const tree = obj;
+        const index = tree.leafBlocks ? tree.leafBlocks.indexOf(target.leaf) : -1;
+        if (index >= 0) tree.leafBlocks.splice(index, 1);
+        const dropX = tree.x + target.leaf.x * TILE + TILE / 2;
+        const dropY = tree.y - (target.leaf.y + .5) * TILE;
+        const roll = Math.random();
+        if (roll < .38) drop("sticks", 1, dropX, dropY);
+        if (roll < .16) drop("sapling", 1, dropX, dropY);
+      } else if (target.kind === "object") {
         objects.splice(objects.indexOf(obj), 1);
       } else if (target.kind === "terrain") {
         minedTerrain.add(obj.key);
@@ -2551,7 +2568,7 @@
       addPlayerActionEffect("attack",aim);
       const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=92&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
       if(!hits.length)show("You swing at empty air.");
-      for(const h of hits){const e=h.e,weapon=selectedItem(),damage=weapon==="stoneSword"?42:weapon==="woodSword"?28:tools.axe?25:tools.woodAxe?16:10;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240;e.vy=Math.min(e.vy||0,-105);if(e.hp<=0){enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");}
+      for(const h of hits){const e=h.e,weapon=selectedItem(),damage=weapon==="stoneSword"?42:weapon==="woodSword"?28:weapon==="axe"?20:weapon==="woodAxe"?13:weapon==="pickaxe"?8:weapon==="woodPickaxe"?5:2;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240;e.vy=Math.min(e.vy||0,-105);if(e.hp<=0){enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");}
       updateUI();return true;
     }
 
@@ -2910,7 +2927,7 @@
           }
           if (target && canReach(point) && toolIsCorrect(target.type)) {
             if(!mouseAction.nextToolSwing||mouseAction.nextToolSwing<=0){addPlayerActionEffect("mine",point);mouseAction.nextToolSwing=.19;} mouseAction.nextToolSwing-=dt;
-            const interval = digInterval(target.ref) * (target.type === "treeTrunk" ? Math.max(1, target.ref.trunkBlocks?.length || 4) : 1);
+            const interval = digInterval(target.type === "treeLeaf" ? { type: "treeLeaf" } : target.type === "treeTrunk" ? { type: "treeTrunk" } : target.ref) * (target.type === "treeTrunk" ? Math.max(1, target.ref.trunkHeight || target.ref.trunkBlocks?.length || 4) * Math.max(1, target.ref.trunkWidth || 1) : 1);
             mouseAction.elapsed += dt;
             miningProgress = Math.min(1, mouseAction.elapsed / interval);
             if (mouseAction.elapsed >= interval) {
@@ -3996,8 +4013,16 @@
         const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=fx.kind==="attack"?39:24,cx=px+player.w/2,cy=py+player.h/2;
         ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.scale(.72,.72);ctx.rotate(ang+Math.PI/2);
         if(fx.kind==="attack"){
-          ctx.strokeStyle="#f4e5b1";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,38,-1.05,1.05);ctx.stroke();
-          ctx.fillStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.strokeStyle="#49301f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(0,-41);ctx.lineTo(4,-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#80502d";ctx.fillRect(-3,-7,6,21);
+          const sword = fx.tool === "woodSword" || fx.tool === "stoneSword";
+          const heldFood = ["food","meal","berries"].includes(fx.tool);
+          ctx.strokeStyle="#f4e5b1";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,sword?38:27,-1.05,1.05);ctx.stroke();
+          if(sword){
+            ctx.fillStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.strokeStyle="#49301f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(0,-41);ctx.lineTo(4,-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#80502d";ctx.fillRect(-3,-7,6,21);
+          } else {
+            ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(0,-10);ctx.stroke();
+            ctx.fillStyle="#d6b77d";ctx.beginPath();ctx.arc(0,-14,7,0,Math.PI*2);ctx.fill();
+            if(heldFood){ctx.font="14px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(itemIcons[fx.tool]||"🍖",0,-28);}
+          }
         }else{
           ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,17);ctx.lineTo(0,-12);ctx.stroke();
           ctx.fillStyle="#d6b77d";ctx.beginPath();ctx.arc(0,-16,7,0,Math.PI*2);ctx.fill();
