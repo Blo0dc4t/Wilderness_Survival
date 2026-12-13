@@ -1348,8 +1348,18 @@
 
     function restoreWholeTreeObjects() {
       const groups=new Map();
-      objects=objects.filter(o=>{if(o.type!=='treeWood'&&o.type!=='treeLeaf')return true;if(o.type==='treeWood'){const id=o.treeId||('legacy-'+Math.round(o.x/TILE));if(!groups.has(id))groups.set(id,{x:o.x,y:o.cellY,hp:4,growth:1,leafStyle:o.leafStyle||0,type:'tree'});}return false;});
+      objects=objects.filter(o=>{if(o.type!=="treeWood"&&o.type!=="treeLeaf")return true;if(o.type==="treeWood"){const id=o.treeId||("legacy-"+Math.round(o.x/TILE));if(!groups.has(id))groups.set(id,{x:o.x,y:o.cellY,hp:4,growth:1,leafStyle:o.leafStyle||0,type:"tree",treeId:id});}return false;});
       for(const tree of groups.values())objects.push(tree);
+    }
+
+    function migrateWholeTreesToTrunks() {
+      const existing = new Set(structures.filter(st=>st.type==="treeTrunk").map(st=>st.treeId));
+      for (const tree of objects) {
+        if (tree.type!=="tree") continue;
+        const treeId=tree.treeId||("tree-"+Math.round(tree.x/TILE)); tree.treeId=treeId;
+        if (existing.has(treeId)) continue;
+        for(let block=0;block<4;block++){const y=tree.y-(block+1)*TILE;structures.push({x:tree.x,y,cellY:y,type:"treeTrunk",layer:"decoration",treeId,hp:1,sourceItem:"wood"});}
+      }
     }
 
     function generate() {
@@ -1374,7 +1384,9 @@
         let surface = height * TILE;
 
         if (r < .15) {
-          objects.push({ x: x * TILE, y: surface, type: "tree", hp: 4, growth: 1, leafStyle: Math.floor(rand(x * 5.19) * 4) });
+          const treeId = "tree-" + x;
+          objects.push({ x: x * TILE, y: surface, type: "tree", hp: 4, growth: 1, leafStyle: Math.floor(rand(x * 5.19) * 4), treeId });
+          for (let block = 0; block < 4; block++) structures.push({ x: x * TILE, y: surface - (block + 1) * TILE, cellY: surface - (block + 1) * TILE, type: "treeTrunk", layer: "decoration", treeId, hp: 1, sourceItem: "wood" });
         } else if (r < .25) {
           objects.push({ x: x * TILE, y: surface, type: "rock", hp: 4 });
         } else if (r < .32) {
@@ -1902,9 +1914,8 @@
       for (let i = objects.length - 1; i >= 0; i--) {
         const o = objects[i], x = o.x, y = o.y;
         let hit = false;
-        if (o.type === "tree") {
-          const scale=1.9*Math.max(.38,Math.min(1.65,o.growth||1));hit=point.x>=x+10*scale&&point.x<=x+24*scale&&point.y>=y-70*scale&&point.y<=y;
-        } else if (o.type === "rock" || o.type === "ore") {
+        if (o.type === "tree") continue;
+        if (o.type === "rock" || o.type === "ore") {
           hit = point.x >= x - 4 && point.x <= x + 40 && point.y >= y - 38 && point.y <= y + 5;
         } else {
           hit = point.x >= x - 5 && point.x <= x + 38 && point.y >= y - 42 && point.y <= y + 5;
@@ -1934,7 +1945,7 @@
     }
 
     function requiredToolFor(type) {
-      if (type === "tree") return ["woodAxe", "axe"];
+      if (type === "treeTrunk" || type === "tree") return ["woodAxe", "axe"];
       if (type === "dirt" || type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
       if (type === "rock") return ["woodPickaxe", "pickaxe"];
       if (type === "ore") return ["pickaxe"];
@@ -1950,7 +1961,7 @@
 
     function digInterval(o) {
       const tool = selectedTool();
-      if (o?.type === "tree") {
+      if (o?.type === "treeTrunk" || o?.type === "tree") {
         if (tool === "axe") return .75;
         if (tool === "woodAxe") return 1.05;
         return 1.2;
@@ -2135,13 +2146,20 @@
       const dropOriginX = obj.x + 16;
       const dropOriginY = target.kind === "structure" ? obj.cellY + 16 : (obj.cellY ?? obj.y) - 10;
       if (target.kind === "object") {
-        if (!(type === "tree" && !worldSettings.automaticFelling && (obj.hp || 4) > 1)) {
-          objects.splice(objects.indexOf(obj), 1);
-        }
+        objects.splice(objects.indexOf(obj), 1);
       } else if (target.kind === "terrain") {
         minedTerrain.add(obj.key);
         terrainBlocks.delete(obj.key);
       } else if (target.kind === "structure") {
+        if (type === "treeTrunk") {
+          const group = structures.filter(st => st.type === "treeTrunk" && st.treeId === obj.treeId);
+          for (const trunk of group) { const idx = structures.indexOf(trunk); if (idx >= 0) structures.splice(idx, 1); }
+          objects = objects.filter(o => !(o.type === "tree" && o.treeId === obj.treeId));
+          drop("wood", group.length, obj.x + 16, obj.cellY + 16);
+          drop("sticks", Math.max(1, Math.floor(group.length * .75)), obj.x + 16, obj.cellY + 16);
+          miningTarget = null; miningProgress = 0; mouseAction.elapsed = 0;
+          updateUI(); detectHouses(); saveWorld(); return true;
+        }
         const structureIndex = structures.indexOf(obj);
         if (structureIndex >= 0) structures.splice(structureIndex, 1);
         if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(type)) {
@@ -2609,6 +2627,7 @@
         objects = d.objects || [];
         restoreWholeTreeObjects();
         structures = d.structures || [];
+        migrateWholeTreesToTrunks();
         structures.forEach(st => {
           if (st.type === "plankBlock") st.type = "plank";
           if (st.sourceItem === "plankBlock") st.sourceItem = "plank";
@@ -2789,7 +2808,7 @@
           }
           if (target && canReach(point) && toolIsCorrect(target.type)) {
             if(!mouseAction.nextToolSwing||mouseAction.nextToolSwing<=0){addPlayerActionEffect("mine",point);mouseAction.nextToolSwing=.19;} mouseAction.nextToolSwing-=dt;
-            const interval = digInterval(target.ref);
+            const interval = digInterval(target.ref) * (target.type === "treeTrunk" ? Math.max(1, structures.filter(st => st.type === "treeTrunk" && st.treeId === target.ref.treeId).length) : 1);
             mouseAction.elapsed += dt;
             miningProgress = Math.min(1, mouseAction.elapsed / interval);
             if (mouseAction.elapsed >= interval) {
@@ -3550,6 +3569,12 @@
           ctx.fillRect(x + 5, y - 24, 5, 4);
           ctx.fillRect(x + 21, y - 12, 6, 4);
         }
+        if (s.type === "treeTrunk") {
+          ctx.fillStyle = "#51351f"; ctx.fillRect(x + 1, y - 31, 30, 31);
+          ctx.fillStyle = "#805332"; ctx.fillRect(x + 5, y - 30, 22, 29);
+          ctx.fillStyle = "#a97745"; ctx.fillRect(x + 10, y - 27, 6, 25);
+          ctx.strokeStyle = "#3d2a1d"; ctx.beginPath(); ctx.moveTo(x + 7, y - 20); ctx.lineTo(x + 6, y - 5); ctx.moveTo(x + 25, y - 24); ctx.lineTo(x + 24, y - 8); ctx.stroke(); ctx.strokeRect(x + 1, y - 31, 30, 31);
+        }
         if (s.type === "woodBlock") {
           ctx.fillStyle = "#99653c";
           ctx.fillRect(x + 1, y - 31, 30, 31);
@@ -3967,10 +3992,7 @@
           let bx = o.x - camera.x, by = o.y - camera.y - 36;
           ctx.strokeStyle = toolIsCorrect(o.type) ? "#ffe36b" : "#e45b5b";
           ctx.lineWidth = 2;
-          if (o.type === "tree") {
-            const gh = 1.9 * Math.max(.38, Math.min(1.65, o.growth || 1));
-            ctx.strokeRect(bx - 27 * gh, o.y - camera.y - 143 * gh, 87 * gh, 143 * gh + 2);
-          } else ctx.strokeRect(bx - 4, by, 44, 44);
+          ctx.strokeRect(bx - 1, by - 1, 34, 34);
         } else if (withinReach) {
           ctx.strokeStyle = target ? "#ffe36b" : "rgba(255,255,255,.7)"; ctx.lineWidth = 2; ctx.strokeRect(sx, sy, TILE, TILE);
         }
