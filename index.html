@@ -1353,12 +1353,7 @@
     }
 
     function migrateWholeTreesToTrunks() {
-      const trunkIds = new Set();
-      structures = structures.filter(st => {
-        if (st.type !== "treeTrunk") return true;
-        trunkIds.add(st.treeId);
-        return false;
-      });
+      structures = structures.filter(st => st.type !== "treeTrunk");
       for (const tree of objects) {
         if (tree.type !== "tree") continue;
         const treeId = tree.treeId || ("tree-" + Math.round(tree.x / TILE));
@@ -1923,7 +1918,7 @@
           const cellX = Math.floor(point.x / TILE) * TILE;
           const cellY = Math.floor(point.y / TILE) * TILE;
           const blockIndex = Math.round((o.y - cellY) / TILE) - 1;
-          if (cellX === o.x && point.y >= o.y - 4 * TILE && point.y < o.y && o.trunkBlocks?.includes(blockIndex)) return { ...o, type: "treeTrunk", treeRef: o, blockIndex };
+          if (cellX === o.x && point.y >= o.y - 4 * TILE && point.y < o.y && o.trunkBlocks?.includes(blockIndex)) return o;
           continue;
         }
         if (o.type === "rock" || o.type === "ore") {
@@ -2009,7 +2004,10 @@
 
     function getDigTarget(point) {
       const o = hitObject(point);
-      if (o) return { kind: "object", ref: o, type: o.type };
+      if (o) {
+        if (o.type === "tree") return { kind: "object", ref: o, type: "treeTrunk" };
+        return { kind: "object", ref: o, type: o.type };
+      }
       const st = structureAt(point);
       if (st) return { kind: "structure", ref: st, type: st.type };
       const gx = Math.floor(point.x / TILE) * TILE, gy = Math.floor(point.y / TILE) * TILE;
