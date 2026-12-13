@@ -1559,7 +1559,7 @@
       } catch (e) {}
       seed = Math.floor(Math.random() * 999999);
       player = { x: 100, y: 200, w: 23, h: 43, vx: 0, vy: 0, ground: false, health: 100, hunger: 100, stamina: 100, facing: 1 };
-      inv = { wood: 0, stone: 0, sticks: 0, dirt: 0, fiber: 0, berries: 3, flowers: 0, ore: 0, food: 0, meal: 0 };
+      inv = { wood: 0, stone: 0, sticks: 0, sapling: 0, dirt: 0, fiber: 0, berries: 3, flowers: 0, ore: 0, food: 0, meal: 0 };
       tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false };
       day = 1;
       time = 480;
@@ -4027,7 +4027,7 @@
           ctx.strokeStyle="#80502d";ctx.lineWidth=7;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(0,17);ctx.lineTo(0,-12);ctx.stroke();
           ctx.fillStyle="#d6b77d";ctx.beginPath();ctx.arc(0,-16,7,0,Math.PI*2);ctx.fill();
           if(fx.tool==="axe"||fx.tool==="woodAxe"){
-            ctx.fillStyle="#a66b3d";ctx.strokeStyle="#3f4549";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-3,-19);ctx.lineTo(13,-31);ctx.lineTo(17,-17);ctx.lineTo(3,-10);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.fillStyle=fx.tool==="axe"?"#aeb8c4":"#a66b3d";ctx.strokeStyle=fx.tool==="axe"?"#3f4549":"#56351f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-3,-19);ctx.lineTo(13,-31);ctx.lineTo(17,-17);ctx.lineTo(3,-10);ctx.closePath();ctx.fill();ctx.stroke();
           }else if(fx.tool==="pickaxe"||fx.tool==="woodPickaxe"){
             ctx.strokeStyle="#aeb8c4";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-13,-27);ctx.lineTo(13,-27);ctx.stroke();ctx.strokeStyle="#80502d";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(0,5);ctx.stroke();
           }else if(fx.tool==="woodSword"||fx.tool==="stoneSword"){
