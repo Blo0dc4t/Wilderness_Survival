@@ -4212,7 +4212,11 @@
         ctx.fillStyle = "#d5aa7c"; ctx.beginPath(); ctx.arc(17, 4, 3.2, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.translate(19, 4);
         ctx.strokeStyle = "#80502d"; ctx.fillStyle = "#80502d"; ctx.lineWidth = 4; ctx.lineCap = "round";
-        if (fx.tool === "axe" || fx.tool === "woodAxe") {
+        if (fx.kind === "place") {
+          const placedImage = sharedItemSvg[fx.tool] ? sharedWorldImage(fx.tool) : null;
+          if (placedImage && placedImage.complete && placedImage.naturalWidth) ctx.drawImage(placedImage, 7, -13, 19, 19);
+          else { ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(itemIcons[fx.tool] || "📦", 16, -5); }
+        } else if (fx.tool === "axe" || fx.tool === "woodAxe") {
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(13, 0); ctx.stroke();
           ctx.fillStyle = fx.tool === "axe" ? "#aeb8c4" : "#a66b3d";
           ctx.strokeStyle = fx.tool === "axe" ? "#3f4549" : "#56351f"; ctx.lineWidth = 1.5;
@@ -4439,6 +4443,8 @@
         if (!deferRefresh) show("Select a block or building item in your hotbar first.");
         return false;
       }
+      const dxToPlacement = point.x - (player.x + player.w / 2);
+      if (Math.abs(dxToPlacement) > 0.5) player.facing = dxToPlacement > 0 ? 1 : -1;
       const cell = worldCell(point), layer = placementLayer(id);
       if (HOME_FURNITURE_TYPES.includes(id)) {
         detectHouses();
