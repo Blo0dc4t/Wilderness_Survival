@@ -1730,9 +1730,9 @@
 
     const sharedItemSvg = {
       woodAxe: `<path d="M18 59 43 12" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M37 7Q55 5 61 20L45 42 29 29 32 13Z" fill="#a66b3d" stroke="#56351f" stroke-width="3"/><path d="m47 9 13 11-15 22-9-13Z" fill="#d49a5d"/>`,
-      woodPickaxe: `<path d="M30 59 34 13" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M7 20Q31 2 58 17L51 29Q32 20 13 34Z" fill="#b77a3e" stroke="#56351f" stroke-width="3"/><path d="m7 20 14-11-5 25Z M58 17 46 8l5 26Z" fill="#e0aa68"/>`,
+      woodPickaxe: `<path d="M30 59 34 13" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M7 20Q15 5 32 8Q49 8 60 18Q53 17 46 19Q36 21 28 29Q18 35 10 30Z" fill="#b77a3e" stroke="#56351f" stroke-width="3"/><path d="M7 20Q15 5 32 8Q20 14 17 29Z M60 18Q51 14 43 17Q52 12 56 12Z" fill="#e0aa68"/>`,
       axe: `<path d="M18 59 43 12" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M37 7Q55 5 61 20L45 42 29 29 32 13Z" fill="#8d999f" stroke="#3f4b52" stroke-width="3"/><path d="m47 9 13 11-15 22-9-13Z" fill="#dce3e5"/>`,
-      pickaxe: `<path d="M30 60 34 14" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M5 20Q31 1 60 16L52 30Q32 20 12 35Z" fill="#87949b" stroke="#3f4b52" stroke-width="3"/><path d="m5 20 15-12-5 27Z M60 16 45 7l7 28Z" fill="#dce3e5"/>`,
+      pickaxe: `<path d="M30 60 34 14" stroke="#704322" stroke-width="8" stroke-linecap="round"/><path d="M5 20Q13 5 31 7Q49 7 61 17Q53 16 45 19Q36 22 27 30Q17 36 9 30Z" fill="#87949b" stroke="#3f4b52" stroke-width="3"/><path d="M5 20Q13 5 31 7Q19 13 16 29Z M61 17Q52 13 43 17Q52 11 57 11Z" fill="#dce3e5"/>`,
       woodSword: `<path d="M29 57 34 29" stroke="#704322" stroke-width="7" stroke-linecap="round"/><path d="M34 31 20 14 27 5 44 23 38 31Z" fill="#b77a3e" stroke="#56351f" stroke-width="3"/><path d="m27 5 17 18-6 1L24 9Z" fill="#e0aa68"/><path d="m24 27 17 9-4 5-17-9Z" fill="#704322" stroke="#56351f" stroke-width="2"/>`,
       stoneSword: `<path d="M29 57 34 29" stroke="#704322" stroke-width="7" stroke-linecap="round"/><path d="M34 31 20 14 27 5 44 23 38 31Z" fill="#aeb8c4" stroke="#3f4b52" stroke-width="3"/><path d="m27 5 17 18-6 1L24 9Z" fill="#e0e5e8"/><path d="m24 27 17 9-4 5-17-9Z" fill="#704322" stroke="#3f4b52" stroke-width="2"/>`,
       stoneBench: `<path d="M7 24H57V34H7Z" fill="#727b80" stroke="#303a40" stroke-width="3"/><path d="M12 34H20V59H12ZM45 34H53V59H45Z" fill="#59636a" stroke="#303a40" stroke-width="2"/><path d="M14 18H50V24H14Z" fill="#aab1b4" stroke="#59636a" stroke-width="2"/><path d="M24 11 33 5 42 12 35 19Z" fill="#858f95" stroke="#3f4b52" stroke-width="2"/>`,
@@ -2246,26 +2246,20 @@
     }
 
     let nextGroundDropId = 1;
+    function dropIntersectsSolid(x, y, radius = 6) {
+      const samples = [[0,0],[-radius,0],[radius,0],[0,-radius],[0,radius],[-radius*.65,-radius*.65],[radius*.65,-radius*.65],[-radius*.65,radius*.65],[radius*.65,radius*.65]];
+      return samples.some(([ox,oy]) => solidWorldAt(x+ox,y+oy));
+    }
+    function findFreeDropPosition(x, y) {
+      const col=Math.floor(x/TILE),row=Math.floor(y/TILE),candidates=[{x,y,d:0}];
+      for(let ring=1;ring<=5;ring++)for(let oy=-ring;oy<=ring;oy++)for(let ox=-ring;ox<=ring;ox++)if(Math.max(Math.abs(ox),Math.abs(oy))===ring)candidates.push({x:(col+ox)*TILE+TILE/2,y:(row+oy)*TILE+TILE/2,d:ox*ox+oy*oy});
+      candidates.sort((a,b)=>a.d-b.d);
+      return candidates.find(p=>!dropIntersectsSolid(p.x,p.y))||{x,y};
+    }
     function spawnDrop(item, x, y, count = 1) {
-      for (let i = 0; i < count; i++) {
-        let dropX = x + (Math.random() - .5) * 18, dropY = y - 8;
-        if (solidWorldAt(dropX, dropY)) {
-          for (let ring = 1; ring <= 3 && solidWorldAt(dropX, dropY); ring++) {
-            for (const [ox, oy] of [[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]]) {
-              const nx = Math.floor(x / TILE) * TILE + TILE / 2 + ox * TILE * ring;
-              const ny = Math.floor(y / TILE) * TILE + TILE / 2 + oy * TILE * ring;
-              if (!solidWorldAt(nx, ny)) { dropX = nx; dropY = ny; break; }
-            }
-          }
-        }
-        groundDrops.push({
-          item,
-          dropId: nextGroundDropId++,
-          x: dropX,
-          y: dropY,
-          vx: (Math.random() - .5) * 55,
-          vy: -70 - Math.random() * 45
-        });
+      for(let i=0;i<count;i++){
+        const safe=findFreeDropPosition(x+(Math.random()-.5)*18,y-8);
+        groundDrops.push({item,dropId:nextGroundDropId++,x:safe.x,y:safe.y,vx:(Math.random()-.5)*55,vy:-70-Math.random()*45});
       }
     }
 
@@ -2939,13 +2933,10 @@
       for (let i = groundDrops.length - 1; i >= 0; i--) {
         const d = groundDrops[i], cx = player.x + player.w / 2, cy = player.y + player.h / 2, dx = cx - d.x, dy = cy - d.y, dist = Math.hypot(dx, dy);
         const radius = 6;
-        if (solidWorldAt(d.x, d.y)) {
-          let freed = false;
-          for (let ring = 1; ring <= 3 && !freed; ring++) for (const [ox, oy] of [[0,-1],[1,0],[-1,0],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]]) {
-            const nx = Math.floor(d.x / TILE) * TILE + TILE / 2 + ox * TILE * ring;
-            const ny = Math.floor(d.y / TILE) * TILE + TILE / 2 + oy * TILE * ring;
-            if (!solidWorldAt(nx, ny)) { d.x = nx; d.y = ny; d.vx = 0; d.vy = 0; freed = true; break; }
-          }
+        if(dropIntersectsSolid(d.x,d.y,radius)){
+          const safe=findFreeDropPosition(d.x,d.y);
+          if(!dropIntersectsSolid(safe.x,safe.y,radius)){d.x=safe.x;d.y=safe.y;d.vx=0;d.vy=0;}
+          else{d.y-=TILE*.55;d.vx*=.25;d.vy=-35;}
         }
         const grounded = solidWorldAt(d.x - radius * .65, d.y + radius + 1) || solidWorldAt(d.x + radius * .65, d.y + radius + 1);
         if (dist < 260 && dist > 0) {
@@ -2990,7 +2981,7 @@
         }
         d.vx *= Math.pow(grounded ? .55 : .16, dt);
         const finalDist = Math.hypot(cx - d.x, cy - d.y);
-        if (finalDist < 20 && !d.collected) {
+        if (finalDist < 30 && !d.collected) {
           d.collected = true;
           setItemCount(d.item, itemCount(d.item) + 1);
           prioritizePickupSlot(d.item);
@@ -4229,7 +4220,9 @@
         } else if (fx.tool === "pickaxe" || fx.tool === "woodPickaxe") {
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, 0); ctx.stroke();
           ctx.strokeStyle = fx.tool === "pickaxe" ? "#aeb8c4" : "#a66b3d"; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(8, -7); ctx.lineTo(8, 7); ctx.stroke();
+          ctx.fillStyle=fx.tool==="pickaxe"?"#aeb8c4":"#a66b3d";ctx.lineWidth=4;ctx.lineCap="round";ctx.lineJoin="round";
+          ctx.beginPath();ctx.moveTo(3,-5);ctx.quadraticCurveTo(8,-13,17,-10);ctx.quadraticCurveTo(22,-9,25,-5);ctx.quadraticCurveTo(18,-8,13,-5);ctx.quadraticCurveTo(8,-2,3,-5);ctx.closePath();ctx.fill();
+          ctx.strokeStyle=fx.tool==="pickaxe"?"#59656d":"#704322";ctx.lineWidth=1.4;ctx.stroke();
         } else if (fx.tool === "stoneSword" || fx.tool === "woodSword") {
           ctx.strokeStyle = "#80502d"; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6, 0); ctx.stroke();
