@@ -4119,7 +4119,7 @@
       const bob = moving ? Math.abs(step) * 0.55
         : crouched ? Math.sin(now / 155) * 0.5
         : (!actionActive && player.ground ? Math.sin(now / 430) * 0.35 : 0);
-      const face = inputMoving ? (player.inputDirection || player.facing) : actionActive ? (activeAction.face || player.facing) : (player.facing === 1 ? 1 : -1);
+      const face = actionActive ? (activeAction.face || player.facing) : inputMoving ? (player.inputDirection || player.facing) : (player.facing === 1 ? 1 : -1);
       player.facing=face;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
