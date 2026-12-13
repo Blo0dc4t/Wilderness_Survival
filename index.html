@@ -1326,6 +1326,29 @@
       }
     }
 
+    function pruneUnsupportedTreeLeaves(treeId) {
+      const parts=objects.filter(o=>o.treeId===treeId&&(o.type==='treeWood'||o.type==='treeLeaf'));
+      const wood=parts.filter(o=>o.type==='treeWood');
+      const key=o=>Math.round(o.x/TILE)+':'+Math.round(o.cellY/TILE);
+      const byCell=new Map(parts.map(o=>[key(o),o]));
+      const reached=new Set(),queue=wood.slice();
+      for(const o of wood) reached.add(key(o));
+      while(queue.length){
+        const o=queue.shift(),cx=Math.round(o.x/TILE),cy=Math.round(o.cellY/TILE);
+        for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+          if(!dx&&!dy)continue;
+          const next=byCell.get((cx+dx)+':'+(cy+dy));
+          if(next&&next.type==='treeLeaf'&&!reached.has(key(next))){reached.add(key(next));queue.push(next);}
+        }
+      }
+      for(let i=objects.length-1;i>=0;i--){
+        const leaf=objects[i];
+        if(leaf.treeId===treeId&&leaf.type==='treeLeaf'&&!reached.has(key(leaf))){
+          objects.splice(i,1);
+          if(Math.random()<.22)spawnDrop('sapling',leaf.x+16,leaf.cellY-12,1);
+        }
+      }
+    }
     function addTreeBlocks(x, groundY, treeId, style=0) {
       for(let i=0;i<4;i++) objects.push({x,y:groundY-i*TILE,cellY:groundY-i*TILE,type:"treeWood",treeId,hp:2});
       const crownY=groundY-3*TILE;
@@ -2145,7 +2168,7 @@
         const treeId=obj.treeId, falling=objects.filter(o=>o.treeId===treeId&&o.type==="treeWood"&&o.cellY<obj.cellY);
         for(const part of falling){objects.splice(objects.indexOf(part),1);drop("wood",1,part.x+16,part.cellY-12);}
         drop("wood",1,obj.x+16,obj.cellY-12);
-        if(!objects.some(o=>o.treeId===treeId&&o.type==="treeWood")){for(let i=objects.length-1;i>=0;i--){const leaf=objects[i];if(leaf.treeId===treeId&&leaf.type==="treeLeaf"){objects.splice(i,1);if(Math.random()<.22)drop("sapling",1,leaf.x+16,leaf.cellY-12);}}}
+        pruneUnsupportedTreeLeaves(treeId);
       } else if (type === "treeLeaf") {
         if(Math.random()<.22)drop("sapling",1,obj.x+16,obj.cellY-12);
       } else if (type === "tree") {
