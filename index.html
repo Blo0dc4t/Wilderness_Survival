@@ -1035,7 +1035,7 @@
     let terrainBlocks = new Map(), minedTerrain = new Set();
     let camera = { x: 0, y: 0 };
     let player = {
-      x: 100, y: 200, w: 23, h: 43,
+      x: 100, y: 200, w: 23, h: 60,
       vx: 0, vy: 0, ground: false, crouching: false,
       health: 100, hunger: 100, stamina: 100,
       facing: 1
@@ -1612,7 +1612,7 @@
         localStorage.removeItem("wildernessSaveV2");
       } catch (e) {}
       seed = Math.floor(Math.random() * 999999);
-      player = { x: 100, y: 200, w: 23, h: 43, vx: 0, vy: 0, ground: false, health: 100, hunger: 100, stamina: 100, facing: 1 };
+      player = { x: 100, y: 200, w: 23, h: 60, vx: 0, vy: 0, ground: false, health: 100, hunger: 100, stamina: 100, facing: 1 };
       inv = { wood: 0, stone: 0, sticks: 0, sapling: 0, dirt: 0, fiber: 0, berries: 3, flowers: 0, ore: 0, food: 0, meal: 0 };
       tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false };
       day = 1;
@@ -2853,7 +2853,7 @@
         minedTerrain = new Set(d.minedTerrain || []);
         Object.assign(player, d.player || {});
         player.crouching = false;
-        player.h = 43;
+        player.h = 60;
         Object.assign(inv, d.inv || {});
         Object.assign(tools, d.tools || {});
         day = d.day || 1;
@@ -2935,14 +2935,14 @@
       // Shift crouching changes the collision height while keeping the player's feet planted.
       const wantsCrouch = !!(keys.crouch || keys.Shift || keys.ShiftLeft || keys.ShiftRight);
       if (wantsCrouch && !player.crouching) {
-        player.y += 18;
-        player.h = 25;
+        player.y += 16;
+        player.h = 44;
         player.crouching = true;
       } else if (!wantsCrouch && player.crouching) {
-        const standingY = player.y - 18;
-        if (!actorOverlapsSolid(player.x, standingY, player.w, 43)) {
+        const standingY = player.y - 16;
+        if (!actorOverlapsSolid(player.x, standingY, player.w, 60)) {
           player.y = standingY;
-          player.h = 43;
+          player.h = 60;
           player.crouching = false;
         }
       }
@@ -4109,63 +4109,68 @@
         ctx.restore();
       }
 
-      // Player assembled from separate body parts so equipment can be layered by region.
+      // Modular player proportions: 60px standing, 44px crouched.
       let px = player.x - camera.x, py = player.y - camera.y;
-      const walking = Math.abs(player.vx) > 8 && player.ground && !player.crouching;
+      const crouched = !!player.crouching;
+      const walking = Math.abs(player.vx) > 8 && player.ground && !crouched;
       const phase = performance.now() / 170;
       const step = walking ? Math.sin(phase) : 0;
-      const torsoBob = walking ? Math.abs(step) * 2 : (!player.crouching && player.ground ? Math.sin(performance.now() / 430) * 1.1 : 0);
+      const torsoBob = walking ? Math.abs(step) * 2 : (!crouched && player.ground ? Math.sin(performance.now() / 430) * 1.1 : 0);
       const legSwing = walking ? Math.sin(phase) * 2.2 : 0;
       const footLiftA = walking ? Math.max(0, step) * 2.5 : 0;
       const footLiftB = walking ? Math.max(0, -step) * 2.5 : 0;
       const face = player.facing === 1 ? 1 : -1;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
-      const crouched = !!player.crouching;
-      const bodyY = py;
-      const torsoY = bodyY + (crouched ? 9 : 14) + torsoBob;
-      const headY = bodyY + torsoBob;
-      const legY = bodyY + (crouched ? 17 : 28);
-      const footY = bodyY + (crouched ? 20 : 38);
+      const scaleY = crouched ? 44 / 60 : 1;
+      const yPart = v => py + v * scaleY;
+      const hPart = v => v * scaleY;
+      const bodyBob = crouched ? 0 : torsoBob;
+      const headTop = yPart(1);
+      const headHeight = hPart(17);
+      const torsoTop = yPart(19) + bodyBob;
+      const torsoHeight = hPart(20);
+      const legTop = yPart(39) + bodyBob;
+      const legHeight = hPart(15);
+      const footTop = yPart(54) + bodyBob;
+      const footHeight = Math.max(4, hPart(6));
       const aX = px + 3 + (walking ? legSwing : 0);
       const bX = px + 13 - (walking ? legSwing : 0);
       // Far leg and foot.
       ctx.fillStyle = legItem ? "#526b82" : "#3c3029";
-      ctx.fillRect(bX, legY + (walking ? footLiftA : 0), 7, 10);
+      ctx.fillRect(bX, legTop + (walking ? footLiftA : 0), 7, legHeight);
       ctx.fillStyle = feetItem ? "#76543a" : "#302820";
-      ctx.fillRect(bX - 1, footY - footLiftA, 9, 5);
-      // Torso and tunic.
+      ctx.fillRect(bX - 1, footTop - footLiftA, 9, footHeight);
+      // Torso, tunic and independently drawn arms.
       ctx.fillStyle = torsoItem ? "#647f9b" : "#304a3c";
-      ctx.fillRect(px + 5, torsoY, 14, 15);
+      ctx.fillRect(px + 5, torsoTop, 14, torsoHeight);
       if (torsoItem) {
         ctx.fillStyle = "#9bb3c5";
-        ctx.fillRect(px + 7, torsoY + 2, 10, 2);
+        ctx.fillRect(px + 7, torsoTop + 2, 10, 2);
       }
-      // Separate arms, drawn on either side of the torso.
       ctx.fillStyle = torsoItem ? "#647f9b" : "#304a3c";
-      ctx.fillRect(px + 1, torsoY + 2, 5, 12);
-      ctx.fillRect(px + 18, torsoY + 2, 5, 12);
+      ctx.fillRect(px + 1, torsoTop + 2, 5, Math.max(7, torsoHeight - 3));
+      ctx.fillRect(px + 18, torsoTop + 2, 5, Math.max(7, torsoHeight - 3));
       ctx.fillStyle = "#d5aa7c";
-      ctx.fillRect(px + 1, torsoY + 12, 5, 3);
-      ctx.fillRect(px + 18, torsoY + 12, 5, 3);
-      // Near leg and foot; independent of the torso so neither can sink into it.
+      ctx.fillRect(px + 1, torsoTop + torsoHeight - 3, 5, 3);
+      ctx.fillRect(px + 18, torsoTop + torsoHeight - 3, 5, 3);
+      // Near leg and foot, kept within the bottom of the collision box.
       ctx.fillStyle = legItem ? "#526b82" : "#49392c";
-      ctx.fillRect(aX, legY + (walking ? footLiftB : 0), 7, 10);
+      ctx.fillRect(aX, legTop + (walking ? footLiftB : 0), 7, legHeight);
       ctx.fillStyle = feetItem ? "#76543a" : "#3c3029";
-      ctx.fillRect(aX - 1, footY - footLiftB, 9, 5);
-      // Distinct head, hair and face.
+      ctx.fillRect(aX - 1, footTop - footLiftB, 9, footHeight);
+      // Distinct head, hair, face and optional cap.
       ctx.fillStyle = "#d5aa7c";
-      ctx.fillRect(px + 5, headY + 1, 14, 13);
+      ctx.fillRect(px + 5, headTop + 1, 14, headHeight - 2);
       ctx.fillStyle = "#49392c";
-      ctx.fillRect(px + 4, headY, 16, 5);
+      ctx.fillRect(px + 4, headTop, 16, 5 * scaleY);
       ctx.fillStyle = "#242b28";
-      ctx.fillRect(px + (face === 1 ? 15 : 5), headY + 7, 3, 3);
+      ctx.fillRect(px + (face === 1 ? 15 : 5), headTop + 7 * scaleY, 3, 3);
       if (headItem) {
         ctx.fillStyle = "#8b6745";
-        ctx.fillRect(px + 3, headY - 2, 18, 5);
-        ctx.fillRect(px + 7, headY - 5, 10, 4);
+        ctx.fillRect(px + 3, headTop - 2 * scaleY, 18, 5 * scaleY);
+        ctx.fillRect(px + 7, headTop - 5 * scaleY, 10, 4 * scaleY);
       }
-      // Simple attack/mining arm overlay remains anchored to the player as before.
             for(const fx of playerActionEffects){
         // Keep the hand anchored at the same distance for mining and combat;
         // only the swing arc differs between actions.
