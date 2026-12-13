@@ -1677,9 +1677,17 @@
       return Object.entries(cost).every(([k, v]) => itemCount(k) >= v);
     }
 
-    function pay(cost) {
-      for (let [k, v] of Object.entries(cost)) {
-        setItemCount(k, itemCount(k) - v);
+    function maxCraftable(r) {
+      if (!r) return 0;
+      if (r.tool && tools[r.tool]) return 0;
+      return Math.min(99, ...Object.entries(r.cost || {}).map(([id, amount]) =>
+        Math.floor(itemCount(id) / Math.max(1, amount))
+      ));
+    }
+
+    function pay(cost, quantity = 1) {
+      for (const [id, amount] of Object.entries(cost || {})) {
+        setItemCount(id, itemCount(id) - amount * quantity);
       }
     }
 
@@ -1694,7 +1702,7 @@
       if (!el) return;
       el.innerHTML = Object.entries(clothingLabels).map(([slot, label]) => {
         const item = equippedClothing[slot];
-        return `<button class="equipment-slot" onclick="unequipClothing('${slot}')"><b>${item ? (itemIcons[item] || "·") : "—"}</b>${label}<small>${item ? itemNames[item] : "Empty"} · click to remove</small></button>`;
+        return `<button class="equipment-slot" onclick="unequipClothing('${slot}')"><b>${item ? itemIconMarkup(item) : "—"}</b>${label}<small>${item ? itemNames[item] : "Empty"} · click to remove</small></button>`;
       }).join("");
     }
     function equipClothing(item) {
@@ -1767,7 +1775,9 @@
     const sharedWorldTypes = new Set(Object.keys(sharedItemSvg));
     const sharedWorldImageCache = {};
 
+    // All inventory, recipe and equipment UI artwork resolves through this one renderer.
     function itemIconMarkup(id) {
+      if (!id) return "📦";
       if (sharedItemSvg[id]) return `<svg class="tool-art" viewBox="0 0 64 64" aria-hidden="true">${sharedItemSvg[id]}</svg>`;
       return itemIcons[id] || "📦";
     }
@@ -1882,9 +1892,17 @@
         if (on && !owned.includes(id)) owned.push(id);
       }
       const valid = new Set(owned);
-      // Keep existing hotbar assignments; new pickups are moved into the hotbar when a slot is free.
-      hotbarSlots = hotbarSlots.map(id => id && valid.has(id) ? id : null);
-      bagSlots = bagSlots.map(id => id && valid.has(id) ? id : null);
+      // One item type has one slot identity; its quantity lives in itemCount().
+      // Preserve hotbar placement first, then discard duplicate/stale bag entries.
+      const placedOnce = new Set();
+      hotbarSlots = hotbarSlots.map(id => {
+        if (!id || !valid.has(id) || placedOnce.has(id)) return null;
+        placedOnce.add(id); return id;
+      });
+      bagSlots = bagSlots.map(id => {
+        if (!id || !valid.has(id) || placedOnce.has(id)) return null;
+        placedOnce.add(id); return id;
+      });
       const placed = new Set([...hotbarSlots, ...bagSlots].filter(Boolean));
       for (const id of owned) {
         if (placed.has(id)) continue;
@@ -1930,7 +1948,8 @@
         el.classList.remove("visible");
         return;
       }
-      el.textContent = `${itemIcons[id] || "📦"} ${itemNames[id] || id}`;
+      // The slot already contains the item artwork; the hover label is text-only.
+      el.textContent = itemNames[id] || id;
       el.classList.add("visible");
       const left = x === null ? Math.max(12, (W - el.offsetWidth) / 2) : Math.max(8, Math.min(W - el.offsetWidth - 8, x + 14));
       const top = y === null ? Math.max(8, H - 112) : Math.max(8, Math.min(H - 42, y + 14));
@@ -1984,6 +2003,7 @@
 
     function renderRecipes() {
       const search = (document.getElementById("craftSearch")?.value || "").trim().toLowerCase();
+      if (selectedRecipe >= 0) queuedCrafts = Math.min(queuedCrafts, maxCraftable(recipes[selectedRecipe]));
       const list = recipes.map((r, i) => ({ r, i })).filter(({ r }) =>
         `${r.name} ${Object.entries(r.cost).map(([k, v]) => v + " " + k).join(" ")}`.toLowerCase().includes(search)
       );
@@ -1993,13 +2013,14 @@
         const station = stationType ? (itemNames[stationType] || ({ fire: "Campfire", stoneBench: "Stonemason's bench" }[stationType]) || stationType) : null;
         const atStation = recipeHasStationAccess(r);
         const missing = Object.entries(r.cost).filter(([k, v]) => itemCount(k) < v).map(([k, v]) => `${v - itemCount(k)} ${itemNames[k] || k}`);
-        const ready = canAfford(r.cost) && !owned && atStation;
+        const maxAvailable = maxCraftable(r);
+        const ready = maxAvailable > 0 && atStation;
         const cost = Object.entries(r.cost).map(([k, v]) => v + " " + (itemNames[k] || k)).join(", ") + (r.pack ? ` · +${r.pack} inventory slots` : "");
         const output = recipeOutput(r), icon = itemIconMarkup(output) || "⚒";
         const reason = [...(station && !atStation ? [`Requires ${station}`] : []), ...(missing.length ? [`Missing: ${missing.join(", ")}`] : []), ...(owned ? ["Already owned"] : [])].join(" · ");
         const tip = `${r.name}\nCost: ${cost}\n${reason || "Ready to craft"}`;
         const status = station && !atStation ? `Requires: ${station}` : missing.length ? `Missing: ${missing.join(", ")}` : owned ? "Already owned" : "Ready to craft";
-        return `<button title="${tip.replaceAll('"', '&quot;')}" class="recipe ${ready ? "ready" : "unready"} ${selectedRecipe === i ? "chosen" : ""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}<br>${status}</small></span></span><b>${selectedRecipe === i ? "×" + queuedCrafts : (ready ? "✓" : "🔒")}</b></button>`;
+        return `<button title="${tip.replaceAll('"', '&quot;')}" class="recipe ${ready ? "ready" : "unready"} ${selectedRecipe === i ? "chosen" : ""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}<br>${status}${maxAvailable > 0 ? ` · Max: ${maxAvailable}` : ""}</small></span></span><b>${selectedRecipe === i ? "×" + queuedCrafts : (ready ? "✓" : "🔒")}</b></button>`;
       }).join("") || '<div class="item">No matching recipes.</div>';
     }
 
@@ -2019,7 +2040,7 @@
     function chooseRecipe(i) {
       if (!recipes[i]) return;
       selectedRecipe = i;
-      queuedCrafts = 1;
+      queuedCrafts = maxCraftable(recipes[i]) > 0 ? 1 : 0;
       renderRecipes();
       document.getElementById("queueInfo").textContent = `Selected: ${recipes[i].name} · queued: ${queuedCrafts}. Scroll to adjust, then click an inventory slot to craft.`;
     }
@@ -2028,7 +2049,8 @@
     document.getElementById("recipes").addEventListener("wheel", e => {
       if (selectedRecipe < 0) return;
       e.preventDefault();
-      queuedCrafts = Math.max(1, Math.min(99, queuedCrafts + (e.deltaY < 0 ? 1 : -1)));
+      const maximum = maxCraftable(recipes[selectedRecipe]);
+      queuedCrafts = maximum > 0 ? Math.max(1, Math.min(maximum, queuedCrafts + (e.deltaY < 0 ? 1 : -1))) : 0;
       renderRecipes();
       const info = document.getElementById("queueInfo");
       if (info) info.textContent = `Selected: ${recipes[selectedRecipe].name} · queued: ${queuedCrafts}. Scroll to adjust, then click an inventory slot to craft.`;
@@ -2050,20 +2072,15 @@
           show("That slot is occupied. Choose an empty slot or the same item.");
           return;
         }
-        let made = 0;
-        for (let n = 0; n < Math.max(1, queuedCrafts); n++) {
-          if ((r.tool && tools[r.tool]) || !canAfford(r.cost)) break;
-          pay(r.cost);
+        const made = Math.min(Math.max(0, queuedCrafts), maxCraftable(r));
+        if (made > 0) {
+          pay(r.cost, made);
           if (r.tool) tools[r.tool] = true;
-          if (r.food) player.hunger = Math.min(100, player.hunger + 35);
-          if (r.pack) {
-            bagSlots.push(...Array(r.pack).fill(null));
-            craftedCounts[output] = (craftedCounts[output] || 0) + 1;
-          } else {
-            setItemCount(output, itemCount(output) + (r.amount || 1));
-          }
+          if (r.food) player.hunger = Math.min(100, player.hunger + 35 * made);
+          if (r.pack) bagSlots.push(...Array(r.pack * made).fill(null));
+          setItemCount(output, itemCount(output) + (r.pack ? made : (r.amount || 1) * made));
+          // A crafted item has one inventory entry; syncSlots removes any stale duplicate entries.
           slots[index] = output;
-          made++;
         }
         show(made ? `Crafted ${made} ${r.name}${made === 1 ? "" : "s"}.` : (r.tool && tools[r.tool] ? "You already have this tool." : "Not enough materials to craft this."));
         selectedRecipe = -1;
@@ -2768,7 +2785,7 @@
         }
       }
       const activeThisHouse = currentHouse()?.id === h.id;
-      const furniture = h.furniture.map(s => `<li style="opacity:${activeThisHouse ? 1 : .45}">${itemIcons[s.type] || '▪'} ${itemNames[s.type] || s.type} — ${({ bed: 'Rest improves health recovery', chair: 'Sitting restores stamina', table: 'Eating at home improves meal benefit', fire: 'Warmth and lighting', plant: 'Decoration comfort', chest: 'Storage', largeChest: 'Expanded storage', reinforcedChest: 'Secure storage', bench: 'Crafting access' }[s.type] || 'Home furnishing')} · ${activeThisHouse ? 'ACTIVE' : 'INACTIVE'}</li>`).join('') || '<li>No furniture placed inside.</li>';
+      const furniture = h.furniture.map(s => `<li style="opacity:${activeThisHouse ? 1 : .45}">${itemIconMarkup(s.type)} ${itemNames[s.type] || s.type} — ${({ bed: 'Rest improves health recovery', chair: 'Sitting restores stamina', table: 'Eating at home improves meal benefit', fire: 'Warmth and lighting', plant: 'Decoration comfort', chest: 'Storage', largeChest: 'Expanded storage', reinforcedChest: 'Secure storage', bench: 'Crafting access' }[s.type] || 'Home furnishing')} · ${activeThisHouse ? 'ACTIVE' : 'INACTIVE'}</li>`).join('') || '<li>No furniture placed inside.</li>';
       const suggestions = [];
       if (!h.furniture.some(s => s.type === 'fire' || s.type === 'torch')) suggestions.push('Add a torch or campfire for lighting.');
       if (!h.furniture.some(s => s.type === 'bed')) suggestions.push('Add a bed for better rest.');
