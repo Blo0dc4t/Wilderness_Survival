@@ -996,7 +996,7 @@
     };
 
     let inv = {
-      wood: 0, stone: 0, sticks: 0, dirt: 0, fiber: 0,
+      wood: 0, stone: 0, sticks: 0, sapling: 0, dirt: 0, fiber: 0,
       berries: 3, flowers: 0,
       ore: 0, food: 0, meal: 0
     };
@@ -1073,7 +1073,7 @@
       { name: "Medium rucksack", cost: { wood: 7, fiber: 5 }, pack: 8, output: "mediumPack" },
       { name: "Large rucksack", cost: { wood: 11, fiber: 8, ore: 2 }, pack: 16, output: "largePack" }
     ];
-    const RESOURCE_SLOTS = ["wood", "stone", "sticks", "dirt", "fiber", "berries", "flowers", "ore", "food", "meal"];
+    const RESOURCE_SLOTS = ["wood", "stone", "sticks", "sapling", "dirt", "fiber", "berries", "flowers", "ore", "food", "meal"];
     let bagSlots = Array(24).fill(null), hotbarSlots = Array(8).fill(null);
     let activeHotbar = 0, selectedRecipe = -1, queuedCrafts = 0, selectedBagIndex = -1;
     let craftedCounts = {};
