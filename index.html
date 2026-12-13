@@ -2379,9 +2379,14 @@
       return "wood";
     }
     function playSound(kind,material="grass",detail=""){
-      const now=performance.now(),cooldown=kind==="swing"?260:kind==="attack"?180:kind==="break"?180:kind==="place"?120:500;
-      if(soundLastPlayed[kind]!==undefined&&now-soundLastPlayed[kind]<cooldown)return;
-      soundLastPlayed[kind]=now;
+      const now=performance.now(),cooldown=kind==="swing"?260:kind==="attack"?180:kind==="break"?180:kind==="place"?120:0;
+      if(kind==="step"&&material==="stone"){
+        if(soundLastPlayed.stoneStep!==undefined&&now-soundLastPlayed.stoneStep<380)return;
+        soundLastPlayed.stoneStep=now;
+      }else if(kind!=="step"){
+        if(soundLastPlayed[kind]!==undefined&&now-soundLastPlayed[kind]<cooldown)return;
+        soundLastPlayed[kind]=now;
+      }
       if(kind==="step"){
         if(material==="grass"){
           if(activeFootstepMaterial==="grass"&&activeFootstepAudio&&!activeFootstepAudio.paused)return;
