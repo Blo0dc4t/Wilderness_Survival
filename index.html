@@ -2618,6 +2618,12 @@
         seed = d.seed;
         terrain = d.terrain;
         objects = d.objects || [];
+        // Upgrade saved pre-block trees to the destructible trunk/leaf representation.
+        const legacyTrees = objects.filter(o => o.type === "tree");
+        if (legacyTrees.length) {
+          objects = objects.filter(o => o.type !== "tree");
+          legacyTrees.forEach((tree, i) => addTreeBlocks(tree.x, tree.y, "saved-tree-" + i + "-" + Math.round(tree.x/TILE), tree.leafStyle || 0));
+        }
         structures = d.structures || [];
         structures.forEach(st => {
           if (st.type === "plankBlock") st.type = "plank";
