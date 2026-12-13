@@ -4232,10 +4232,10 @@
       });
     }
 
-    function placeSelectedAt(point) {
+    function placeSelectedAt(point, deferRefresh = false) {
       const id = selectedItem();
       if (!isPlaceableItem(id) || itemCount(id) <= 0) {
-        show("Select a block or building item in your hotbar first.");
+        if (!deferRefresh) show("Select a block or building item in your hotbar first.");
         return false;
       }
       const cell = worldCell(point), layer = placementLayer(id);
@@ -4244,15 +4244,15 @@
       const occupied = placementCellOccupied(cell, layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === cell.x && st.cellY === cell.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE) - 1));
       if (occupied || doorUpperOccupied) {
-        show("That space is already occupied.");
+        if (!deferRefresh) show("That space is already occupied.");
         return false;
       }
       if (blockItem && solidWorldCell(Math.floor(cell.x / TILE), Math.floor(cell.y / TILE))) {
-        show("You can only place a block into an empty space.");
+        if (!deferRefresh) show("You can only place a block into an empty space.");
         return false;
       }
       if (placementWouldOverload(point)) {
-        show("That placement would exceed the building's support limit.");
+        if (!deferRefresh) show("That placement would exceed the building's support limit.");
         return false;
       }
       structures.push({ x: cell.x, y: surfaceAt(cell.x), cellY: cell.y, type: worldType, layer, hp: 1, sourceItem: id, hingeLeft: id === "door" ? player.x + player.w / 2 > cell.x + TILE / 2 : false, rotation: (id === "triangle" || id === "stoneBrickTriangle") ? selectedBlockRotation : 0 });
@@ -4260,9 +4260,11 @@
       checkStructuralIntegrity();
       setItemCount(id, itemCount(id) - 1);
       if (itemCount(id) <= 0) hotbarSlots[activeHotbar] = null;
-      updateUI();
-      detectHouses();
-      saveWorld();
+      if (!deferRefresh) {
+        updateUI();
+        detectHouses();
+        saveWorld();
+      }
       return true;
     }
 
@@ -4354,9 +4356,18 @@
         } else {
           if (isPlaceableItem(active)) {
             const cells = mouseAction.dragCells.slice();
+            let placed = 0;
             for (const c of cells) {
               const p = { x: c.x + TILE / 2, y: c.y + TILE / 2 };
-              if (canReach(p)) placeSelectedAt(p);
+              if (canReach(p) && placeSelectedAt(p, true)) placed++;
+              if (itemCount(active) <= 0) break;
+            }
+            // A drag can place many background tiles. Refresh the interface,
+            // housing analysis and save only once after the whole batch.
+            if (placed > 0) {
+              updateUI();
+              detectHouses();
+              saveWorld();
             }
           }
         }
