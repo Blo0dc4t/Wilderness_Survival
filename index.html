@@ -1355,6 +1355,12 @@
       for(const [ox,oy] of [[-1,0],[0,0],[1,0],[-2,1],[-1,1],[1,1],[2,1],[-1,-1],[0,-1],[1,-1]]) objects.push({x:x+ox*TILE,y:crownY-oy*TILE,cellY:crownY-oy*TILE,type:"treeLeaf",treeId,leafStyle:style,hp:1});
     }
 
+    function restoreWholeTreeObjects() {
+      const groups=new Map();
+      objects=objects.filter(o=>{if(o.type!=='treeWood'&&o.type!=='treeLeaf')return true;if(o.type==='treeWood'){const id=o.treeId||('legacy-'+Math.round(o.x/TILE));if(!groups.has(id))groups.set(id,{x:o.x,y:o.cellY,hp:4,growth:1,leafStyle:o.leafStyle||0,type:'tree'});}return false;});
+      for(const tree of groups.values())objects.push(tree);
+    }
+
     function generate() {
       terrain = [];
       objects = [];
@@ -2610,6 +2616,7 @@
         seed = d.seed;
         terrain = d.terrain;
         objects = d.objects || [];
+        restoreWholeTreeObjects();
         // Upgrade saved pre-block trees to the destructible trunk/leaf representation.
         const legacyTrees = objects.filter(o => o.type === "tree");
         if (legacyTrees.length) {
@@ -3106,7 +3113,7 @@
     function drawObject(o) {
       let x = o.x - camera.x;
       let y = o.y - camera.y;
-      if (x < -100 || x > W + 100) return;
+      if (x < -100 || x > W + 100 || y < -220 || y > H + 100) return;
 
       if (o.type === "tree") drawTree(x, y, o);
 
@@ -3379,7 +3386,7 @@
       }
 
       // Background structures
-      for (let s of structures.filter(s => (s.layer || "foreground") === "background")) {
+      for (let s of structures) { if ((s.layer || "foreground") !== "background" || s.x < viewLeft || s.x > viewRight || (s.cellY ?? s.y) < viewTop-TILE || (s.cellY ?? s.y) > viewBottom) continue;
         let x = s.x - camera.x, y = (s.cellY ?? s.y) - camera.y + TILE;
         if (drawSharedWorldItem(s, x, y)) continue;
         if (s.type === "supportWall") {
@@ -3572,10 +3579,11 @@
       }
 
       // World objects
-      for (let o of objects) drawObject(o);
+      const viewLeft=camera.x-96, viewRight=camera.x+W+96, viewTop=camera.y-220, viewBottom=camera.y+H+100;
+      for(let i=0;i<objects.length;i++){const o=objects[i];if(o.x>=viewLeft&&o.x<=viewRight&&o.y>=viewTop&&o.y<=viewBottom)drawObject(o);}
 
       // Foreground structures
-      for (let s of structures.filter(s => (s.layer || "foreground") === "foreground" || s.layer === "decoration")) {
+      for (let s of structures) { if (((s.layer || "foreground") !== "foreground" && s.layer !== "decoration") || s.x < viewLeft || s.x > viewRight || (s.cellY ?? s.y) < viewTop-TILE || (s.cellY ?? s.y) > viewBottom) continue;
         let x = s.x - camera.x, y = (s.cellY ?? s.y) - camera.y + TILE;
         if (drawSharedWorldItem(s, x, y)) continue;
         if (s.type === "supportWall") {
