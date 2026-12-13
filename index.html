@@ -1402,7 +1402,7 @@
           for (let col = -1; col < width + 1; col++) add(col, height + crownRows - 1);
         } else if (tree.treeType === "spruce") {
           for (let r = 1; r < height + 1; r++) {
-            const progress = r / height;
+            const progress = (height + 1 - r) / height;
             const radius = Math.max(1, Math.floor(progress * 2.15));
             const row = height - 1 + r;
             for (let col = -radius; col < width + radius; col++) {
@@ -3214,7 +3214,8 @@
     function drawObject(o) {
       let x = o.x - camera.x;
       let y = o.y - camera.y;
-      if (x < -100 || x > W + 100 || y < -220 || y > H + 100) return;
+      const treeTop = o.type === "tree" ? Math.max(o.trunkHeight || 4, (o.leafBlocks || []).reduce((m, leaf) => Math.max(m, leaf.y + 1), 0)) * TILE : 220;
+      if (x < -100 || x > W + 100 || y < -treeTop - 40 || y > H + 100 + treeTop) return;
 
       if (o.type === "tree") drawTree(x, y, o);
 
