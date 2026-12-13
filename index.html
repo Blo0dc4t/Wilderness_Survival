@@ -1119,9 +1119,29 @@
       const surfaceRow = terrain[col];
       return row >= surfaceRow && !minedTerrain.has(col + ":" + row);
     }
+    let structureCellIndex = null;
+    function rebuildStructureCellIndex() {
+      const index = new Map();
+      for (const st of structures) {
+        if ((st.layer || "foreground") === "background") continue;
+        const col = Math.round(st.x / TILE), row = Math.round((st.cellY ?? st.y) / TILE);
+        const key = col + ":" + row;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key).push(st);
+        if (st.type === "door") {
+          const upperKey = col + ":" + (row - 1);
+          if (!index.has(upperKey)) index.set(upperKey, []);
+          index.get(upperKey).push(st);
+        }
+      }
+      structureCellIndex = index;
+    }
     function solidStructureAtCell(col, row) {
+      if (!structureCellIndex) rebuildStructureCellIndex();
+      const candidates = structureCellIndex.get(col + ":" + row);
+      if (!candidates) return false;
       const x = col * TILE, y = row * TILE;
-      return structures.some(st=>{
+      return candidates.some(st=>{
         if((st.layer||"foreground")==="background")return false;
         if(st.type==="door")return !st.open&&st.x===x&&(st.cellY===y||st.cellY===y+TILE);
         if(["triangle","stoneBrickTriangle","floor","plankFloor","stoneBrickFloor","trapdoor","ladder"].includes(st.type))return false;
@@ -1324,35 +1344,6 @@
         const nearPlayer = Math.abs(animal.x - player.x) < 320;
         if (!tooClose && !nearPlayer) enemies.push(animal);
       }
-    }
-
-    function pruneUnsupportedTreeLeaves(treeId) {
-      const parts=objects.filter(o=>o.treeId===treeId&&(o.type==='treeWood'||o.type==='treeLeaf'));
-      const wood=parts.filter(o=>o.type==='treeWood');
-      const key=o=>Math.round(o.x/TILE)+':'+Math.round(o.cellY/TILE);
-      const byCell=new Map(parts.map(o=>[key(o),o]));
-      const reached=new Set(),queue=wood.slice();
-      for(const o of wood) reached.add(key(o));
-      while(queue.length){
-        const o=queue.shift(),cx=Math.round(o.x/TILE),cy=Math.round(o.cellY/TILE);
-        for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
-          if(!dx&&!dy)continue;
-          const next=byCell.get((cx+dx)+':'+(cy+dy));
-          if(next&&next.type==='treeLeaf'&&!reached.has(key(next))){reached.add(key(next));queue.push(next);}
-        }
-      }
-      for(let i=objects.length-1;i>=0;i--){
-        const leaf=objects[i];
-        if(leaf.treeId===treeId&&leaf.type==='treeLeaf'&&!reached.has(key(leaf))){
-          objects.splice(i,1);
-          if(Math.random()<.22)spawnDrop('sapling',leaf.x+16,leaf.cellY-12,1);
-        }
-      }
-    }
-    function addTreeBlocks(x, groundY, treeId, style=0) {
-      for(let i=0;i<4;i++) objects.push({x,y:groundY-i*TILE,cellY:groundY-i*TILE,type:"treeWood",treeId,hp:2});
-      const crownY=groundY-4*TILE;
-      for(const [ox,oy] of [[-1,0],[0,0],[1,0],[-2,1],[-1,1],[1,1],[2,1],[-1,-1],[0,-1],[1,-1]]) objects.push({x:x+ox*TILE,y:crownY-oy*TILE,cellY:crownY-oy*TILE,type:"treeLeaf",treeId,leafStyle:style,hp:1});
     }
 
     function restoreWholeTreeObjects() {
@@ -2617,12 +2608,6 @@
         terrain = d.terrain;
         objects = d.objects || [];
         restoreWholeTreeObjects();
-        // Upgrade saved pre-block trees to the destructible trunk/leaf representation.
-        const legacyTrees = objects.filter(o => o.type === "tree");
-        if (legacyTrees.length) {
-          objects = objects.filter(o => o.type !== "tree");
-          legacyTrees.forEach((tree, i) => addTreeBlocks(tree.x, tree.y, "saved-tree-" + i + "-" + Math.round(tree.x/TILE), tree.leafStyle || 0));
-        }
         structures = d.structures || [];
         structures.forEach(st => {
           if (st.type === "plankBlock") st.type = "plank";
@@ -2708,11 +2693,13 @@
 
     function update(dt) {
       if (!gameStarted || dead) return;
+      rebuildStructureCellIndex();
       if (sleeping) {
         // Run the normal simulation faster so wildlife, drops, hunger and growth advance together.
         dt *= 4; keys = {}; jumpQueued = false; jumpBuffer = 0; player.vx = 0;
       }
-      for (const st of structures.filter(s => s.type === "door")) {
+      for (const st of structures) {
+        if (st.type !== "door") continue;
         const near = Math.abs((st.x + 16) - (player.x + player.w / 2)) < 31 && Math.abs(st.cellY - (player.y + player.h / 2)) < 72;
         st.open = near;
       }
