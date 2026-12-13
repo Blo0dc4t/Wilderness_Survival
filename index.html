@@ -4111,15 +4111,17 @@
       const inputMoving=!!(player.inputDirection||keys.a||keys.d||keys.ArrowLeft||keys.ArrowRight||keys.KeyA||keys.KeyD);
       const activeAction = [...playerActionEffects].reverse().find(fx => fx.life > 0);
       const actionActive = !!activeAction;
-      const walking = inputMoving && player.ground;
-      const sideFacing = inputMoving || moving || actionActive;
+      const velocityMoving = Math.abs(player.vx) > 8;
+      const directionalMoving = inputMoving || velocityMoving;
+      const walking = directionalMoving && player.ground;
+      const sideFacing = directionalMoving || actionActive;
       const now = performance.now();
       const phase = now / (crouched ? 230 : 190);
-      const step = inputMoving ? Math.sin(phase) : (crouched ? Math.sin(phase) * 0.45 : 0);
+      const step = directionalMoving ? Math.sin(phase) : (crouched ? Math.sin(phase) * 0.45 : 0);
       const bob = moving ? Math.abs(step) * 0.55
         : crouched ? Math.sin(now / 155) * 0.5
         : (!actionActive && player.ground ? Math.sin(now / 430) * 0.35 : 0);
-      const face = actionActive ? (activeAction.face || player.facing) : inputMoving ? (player.inputDirection || player.facing) : (player.facing === 1 ? 1 : -1);
+      const face = actionActive ? (activeAction.face || player.facing) : inputMoving && player.inputDirection ? player.inputDirection : velocityMoving ? (player.vx > 0 ? 1 : -1) : (player.facing === 1 ? 1 : -1);
       player.facing=face;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
