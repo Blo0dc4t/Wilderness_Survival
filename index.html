@@ -647,6 +647,10 @@
       font-size: 14px;
     }
 
+    #pausePanel{width:min(460px,94vw);background:#18251e;border:2px solid #82977f;border-radius:12px;padding:26px;text-align:center;box-shadow:0 18px 70px #000d}
+    #pausePanel h2{margin:0 0 8px;color:#e8d7a8;letter-spacing:3px}#pausePanel p{color:#b9c7c1;font-size:13px}
+    #pausePanel .pause-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+    #pausePanel button{padding:12px;border:1px solid #82977f;border-radius:6px;background:#477c58;color:white;font-weight:bold;cursor:pointer}#pausePanel button.secondary{background:#39483f}
     #settingsPanel {
       width: min(560px, 94vw);
       max-height: 88vh;
@@ -946,6 +950,7 @@
         <button onclick="openNewWorldSettings()">NEW WORLD</button>
       </div>
     </div>
+    <div id="pausePanel" class="hidden"><h2>PAUSED</h2><p>Your world is safely paused.</p><div class="pause-actions"><button onclick="saveWorld();show(&quot;Game saved.&quot;)">SAVE GAME</button><button onclick="loadPausedGame()">LOAD GAME</button><button class="secondary" onclick="resumeGame()">RESUME</button><button class="secondary" onclick="returnToMainMenu()">MAIN MENU</button></div></div>
     <div id="settingsPanel" class="hidden">
       <h2>NEW WORLD SETTINGS</h2>
       <p>Choose how building and tree harvesting work in this world. These choices are saved with the world.</p>
@@ -1052,7 +1057,7 @@
     let keys = {};
     let jumpQueued = false, jumpBuffer = 0, coyoteTime = 0;
     let trapdoorDropTimer = 0;
-    let gameStarted = false, building = false;
+    let gameStarted = false, building = false, paused = false;
     let selectedBuild = 0, selectedBlockRotation = 0;
     let day = 1, time = 480;
     let sleeping = false, sleepWakeDay = 0;
@@ -1566,6 +1571,7 @@
         return;
       }
       document.getElementById("overlay").classList.add("hidden");
+      document.getElementById("pausePanel").classList.add("hidden");paused=false;
       gameStarted = true;
       dead = false;
       document.querySelector("#menu h1").textContent = "WILDERNESS";
@@ -2926,7 +2932,7 @@
     }
 
     function update(dt) {
-      if (!gameStarted || dead) return;
+      if (!gameStarted || dead || paused) return;
       rebuildStructureCellIndex();
       if (sleeping) {
         // Run the normal simulation faster so wildlife, drops, hunger and growth advance together.
@@ -3066,6 +3072,8 @@
 
       const leftHeld = !!(keys.a || keys.ArrowLeft || keys.KeyA);
       const rightHeld = !!(keys.d || keys.ArrowRight || keys.KeyD);
+      player.inputDirection=leftHeld&&!rightHeld?-1:rightHeld&&!leftHeld?1:0;
+      if(player.inputDirection)player.facing=player.inputDirection;
       jumpBuffer = Math.max(0, jumpBuffer - dt);
       if (jumpBuffer <= 0) jumpQueued = false;
       coyoteTime = player.ground ? 0.12 : Math.max(0, coyoteTime - dt);
@@ -3554,25 +3562,8 @@
         ctx.fill(); ctx.restore();
       }
 
-      // Mountains
-      for (let i = 0; i < 18; i++) {
-        let x = ((i * 240 - camera.x * .23) % (W + 240)) - 100;
-        ctx.fillStyle = "#547d75";
-        ctx.beginPath();
-        ctx.moveTo(x, H * .65);
-        ctx.lineTo(x + 100, H * .22 + rand(i) * 80);
-        ctx.lineTo(x + 220, H * .65);
-        ctx.fill();
-      }
-      for (let i = 0; i < 12; i++) {
-        let x = ((i * 330 - camera.x * .4) % (W + 330)) - 100;
-        ctx.fillStyle = "#71917a";
-        ctx.beginPath();
-        ctx.moveTo(x, H * .68);
-        ctx.lineTo(x + 150, H * .32 + rand(i + 90) * 70);
-        ctx.lineTo(x + 300, H * .68);
-        ctx.fill();
-      }
+      for(let i=0;i<9;i++){const x=((i*390-camera.x*.20)%(W+390))-190,base=H*.66,crest=H*(.29+(i%3)*.035);ctx.fillStyle=i%2?"#547d75":"#5f8879";ctx.beginPath();ctx.moveTo(x-30,base);ctx.bezierCurveTo(x+55,crest+55,x+105,crest-35,x+190,crest+18);ctx.bezierCurveTo(x+275,crest+70,x+315,base-5,x+390,base);ctx.closePath();ctx.fill();}
+      for(let i=0;i<7;i++){const x=((i*510-camera.x*.34)%(W+510))-220,base=H*.70,crest=H*(.39+(i%2)*.04);ctx.fillStyle=i%2?"#71917a":"#668a72";ctx.beginPath();ctx.moveTo(x-20,base);ctx.quadraticCurveTo(x+120,crest-25,x+250,crest+20);ctx.quadraticCurveTo(x+385,crest+65,x+520,base);ctx.closePath();ctx.fill();}
 
       // Ground
       let start = Math.max(0, Math.floor(camera.x / TILE) - 1);
@@ -4114,19 +4105,19 @@
       let px = player.x - camera.x, py = player.y - camera.y;
       const crouched = !!player.crouching;
       const moving = Math.abs(player.vx) > 8;
+      const inputMoving=!!(player.inputDirection||keys.a||keys.d||keys.ArrowLeft||keys.ArrowRight||keys.KeyA||keys.KeyD);
       const activeAction = [...playerActionEffects].reverse().find(fx => fx.life > 0);
       const actionActive = !!activeAction;
-      const walking = moving && player.ground && !crouched;
-      const sideFacing = moving || actionActive;
+      const walking = inputMoving && player.ground;
+      const sideFacing = inputMoving || actionActive;
       const now = performance.now();
       const phase = now / (crouched ? 230 : 190);
-      const step = moving ? Math.sin(phase) : (crouched ? Math.sin(phase) * 0.45 : 0);
+      const step = inputMoving ? Math.sin(phase) : (crouched ? Math.sin(phase) * 0.45 : 0);
       const bob = moving ? Math.abs(step) * 0.55
         : crouched ? Math.sin(now / 155) * 0.5
         : (!actionActive && player.ground ? Math.sin(now / 430) * 0.35 : 0);
-      const face = actionActive && activeAction.point
-        ? (activeAction.point.x >= player.x + player.w / 2 ? 1 : -1)
-        : (moving ? (player.vx >= 0 ? 1 : -1) : (player.facing === 1 ? 1 : -1));
+      const face = inputMoving ? (player.inputDirection || player.facing) : actionActive ? (activeAction.face || player.facing) : (player.facing === 1 ? 1 : -1);
+      player.facing=face;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
       const scaleY = crouched ? 42 / 55 : 1;
@@ -4204,13 +4195,8 @@
         ctx.fillRect(left + 2, torsoTop + 2, 12, Math.max(4, torsoHeight - 5));
         ctx.fillStyle = torsoItem ? "#9bb3c5" : "#52715a";
         ctx.fillRect(left + 3, torsoTop + 3, 4, 3);
-        // Two resting arms.
-        ctx.fillStyle = torsoItem ? "#526e88" : "#304a3c";
-        ctx.fillRect(left - 4, torsoTop + 5 + armSway, 5, 10);
-        ctx.fillRect(left + 15, torsoTop + 5 - armSway, 5, 10);
-        ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(left - 4, torsoTop + 13 + armSway, 5, 5);
-        ctx.fillRect(left + 15, torsoTop + 13 - armSway, 5, 5);
+        ctx.fillStyle=torsoItem?"#526e88":"#304a3c";if(!actionActive||face>0)ctx.fillRect(left-4,torsoTop+5+armSway,5,10);if(!actionActive||face<0)ctx.fillRect(left+15,torsoTop+5-armSway,5,10);
+        ctx.fillStyle="#d5aa7c";if(!actionActive||face>0)ctx.fillRect(left-4,torsoTop+13+armSway,5,5);if(!actionActive||face<0)ctx.fillRect(left+15,torsoTop+13-armSway,5,5);
         // Front-facing head.
         ctx.fillStyle = "#d5aa7c";
         ctx.fillRect(cx - 7, headTop + 3, 14, 14);
@@ -4721,7 +4707,7 @@
           show(`Triangle orientation: ${selectedBlockRotation * 90}°`);
         }
       }
-      if (e.key === "Escape") toggleInventory(false);
+      if(e.key==="Escape"){e.preventDefault();const shown=id=>!document.getElementById(id)?.classList.contains("hidden");if(shown("pausePanel"))resumeGame();else if(shown("settingsPanel"))closeNewWorldSettings();else if(shown("chestPanel"))closeChest();else if(shown("inventory"))toggleInventory(false);else if(shown("housingPanel"))toggleHousing(false);else if(gameStarted&&!dead)openPauseMenu();return;}
       if (/^[1-8]$/.test(e.key)) {
         activeHotbar = Number(e.key) - 1;
         updateUI();
@@ -4730,6 +4716,10 @@
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") e.preventDefault();
     }
 
+    function openPauseMenu(){if(!gameStarted||dead)return;paused=true;saveWorld();toggleInventory(false);toggleHousing(false);closeChest();document.getElementById("overlay").classList.remove("hidden");document.getElementById("menu").classList.add("hidden");document.getElementById("settingsPanel").classList.add("hidden");document.getElementById("pausePanel").classList.remove("hidden");}
+    function resumeGame(){paused=false;document.getElementById("overlay").classList.add("hidden");document.getElementById("pausePanel").classList.add("hidden");}
+    function loadPausedGame(){if(loadWorld()){paused=false;dead=false;document.getElementById("overlay").classList.add("hidden");document.getElementById("pausePanel").classList.add("hidden");show("Saved game loaded.");updateUI();}else show("No valid saved game was found.");}
+    function returnToMainMenu(){saveWorld();paused=false;gameStarted=false;document.getElementById("overlay").classList.remove("hidden");document.getElementById("pausePanel").classList.add("hidden");document.getElementById("settingsPanel").classList.add("hidden");document.getElementById("menu").classList.remove("hidden");document.querySelector("#menu h1").textContent="WILDERNESS";document.querySelector("#menu p").innerHTML="A world of your own awaits.<br>Gather resources. Craft tools. Build a home.<br>Survive as long as you can.";document.getElementById("menu-actions").innerHTML='<button id="continueButton" onclick="startGame()">CONTINUE</button><button onclick="openNewWorldSettings()">NEW WORLD</button>';document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV7")||localStorage.getItem("wildernessSaveV6")||localStorage.getItem("wildernessSaveV5")||localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";}
     window.addEventListener("keydown", handleGameKeydown);
 
     window.addEventListener("keyup", e => {
