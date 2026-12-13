@@ -1078,7 +1078,7 @@
     let activeHotbar = 0, selectedRecipe = -1, queuedCrafts = 0, selectedBagIndex = -1;
     let craftedCounts = {};
     const itemNames = {
-      wood: "Wood", stone: "Stone", sticks: "Sticks", dirt: "Dirt", fiber: "Fiber",
+      wood: "Wood", stone: "Stone", sticks: "Sticks", sapling: "Sapling", dirt: "Dirt", fiber: "Fiber",
       berries: "Berries", flowers: "Flowers", ore: "Ore", food: "Food", meal: "Hearty meal",
       plank: "Wooden planks", woodBlock: "Wood block", woodAxe: "Wooden axe",
       woodPickaxe: "Wooden pickaxe", axe: "Stone axe", pickaxe: "Stone pickaxe",
@@ -1094,7 +1094,7 @@
       largePack: "Large rucksack", triangle: "Wooden triangular block", woodSword: "Wooden sword", stoneSword: "Stone sword"
     };
     const itemIcons = {
-      wood: "🪵", stone: "🪨", sticks: "🥢", dirt: "🟫", fiber: "🌿",
+      wood: "🪵", stone: "🪨", sticks: "🥢", sapling: "🌱", dirt: "🟫", fiber: "🌿",
       berries: "🫐", flowers: "🌼", ore: "⛏️", food: "🍖", meal: "🍲",
       woodAxe: "🪓", woodPickaxe: "⛏️", axe: "🪓", pickaxe: "⛏️",
       fire: "🔥", torch: "🕯️", wall: "🪵", supportWall: "🪵",
@@ -1132,7 +1132,7 @@
       if (col < 0 || col >= WORLD_TILES || row < 0) return false;
       const key = col + ":" + row;
       const terrainSolid = row >= terrain[col] && !minedTerrain.has(key);
-      return terrainSolid || solidStructureAtCell(col, row);
+      return terrainSolid || solidStructureAtCell(col, row) || objects.some(o => (o.type === "treeWood" || o.type === "treeLeaf") && Math.floor(o.x/TILE)===col && Math.floor(o.cellY/TILE)-1===row);
     }
     function solidWorldAt(x, y) {
       return solidWorldCell(Math.floor(x / TILE), Math.floor(y / TILE));
@@ -1326,6 +1326,12 @@
       }
     }
 
+    function addTreeBlocks(x, groundY, treeId, style=0) {
+      for(let i=0;i<4;i++) objects.push({x,y:groundY-i*TILE,cellY:groundY-i*TILE,type:"treeWood",treeId,hp:2});
+      const crownY=groundY-3*TILE;
+      for(const [ox,oy] of [[-1,0],[0,0],[1,0],[-2,1],[-1,1],[1,1],[2,1],[-1,-1],[0,-1],[1,-1]]) objects.push({x:x+ox*TILE,y:crownY-oy*TILE,cellY:crownY-oy*TILE,type:"treeLeaf",treeId,leafStyle:style,hp:1});
+    }
+
     function generate() {
       terrain = [];
       objects = [];
@@ -1348,7 +1354,7 @@
         let surface = height * TILE;
 
         if (r < .15) {
-          objects.push({ x: x * TILE, y: surface, type: "tree", hp: 4, growth: 1, leafStyle: Math.floor(rand(x * 5.19) * 4) });
+          addTreeBlocks(x * TILE, surface, "tree-" + x, Math.floor(rand(x * 5.19) * 4));
         } else if (r < .25) {
           objects.push({ x: x * TILE, y: surface, type: "rock", hp: 4 });
         } else if (r < .32) {
@@ -1876,10 +1882,10 @@
       for (let i = objects.length - 1; i >= 0; i--) {
         const o = objects[i], x = o.x, y = o.y;
         let hit = false;
-        if (o.type === "tree") {
-          // Only the opaque trunk is targetable; the canopy is decorative.
-          const scale=1.9*Math.max(.38,Math.min(1.65,o.growth||1));
-          hit=point.x>=x+10*scale&&point.x<=x+24*scale&&point.y>=y-70*scale&&point.y<=y;
+        if (o.type === "treeWood" || o.type === "treeLeaf") {
+          hit=point.x>=x&&point.x<x+TILE&&point.y>=o.cellY-TILE&&point.y<o.cellY;
+        } else if (o.type === "tree") {
+          const scale=1.9*Math.max(.38,Math.min(1.65,o.growth||1));hit=point.x>=x+10*scale&&point.x<=x+24*scale&&point.y>=y-70*scale&&point.y<=y;
         } else if (o.type === "rock" || o.type === "ore") {
           hit = point.x >= x - 4 && point.x <= x + 40 && point.y >= y - 38 && point.y <= y + 5;
         } else {
@@ -1910,7 +1916,7 @@
     }
 
     function requiredToolFor(type) {
-      if (type === "tree") return ["woodAxe", "axe"];
+      if (type === "tree" || type === "treeWood" || type === "treeLeaf") return ["woodAxe", "axe"];
       if (type === "dirt" || type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
       if (type === "rock") return ["woodPickaxe", "pickaxe"];
       if (type === "ore") return ["pickaxe"];
@@ -2109,7 +2115,7 @@
       }
       const obj = target.ref;
       const dropOriginX = obj.x + 16;
-      const dropOriginY = target.kind === "structure" ? obj.cellY + 16 : obj.y - 10;
+      const dropOriginY = target.kind === "structure" ? obj.cellY + 16 : (obj.cellY ?? obj.y) - 10;
       if (target.kind === "object") {
         if (!(type === "tree" && !worldSettings.automaticFelling && (obj.hp || 4) > 1)) {
           objects.splice(objects.indexOf(obj), 1);
@@ -2135,6 +2141,13 @@
       if (target.kind === "structure") {
         const item = structureDropItem(obj);
         if (item) drop(item, 1);
+      } else if (type === "treeWood") {
+        const treeId=obj.treeId, falling=objects.filter(o=>o.treeId===treeId&&o.type==="treeWood"&&o.cellY<obj.cellY);
+        for(const part of falling){objects.splice(objects.indexOf(part),1);drop("wood",1,part.x+16,part.cellY-12);}
+        drop("wood",1,obj.x+16,obj.cellY-12);
+        if(!objects.some(o=>o.treeId===treeId&&o.type==="treeWood")){for(let i=objects.length-1;i>=0;i--){const leaf=objects[i];if(leaf.treeId===treeId&&leaf.type==="treeLeaf"){objects.splice(i,1);if(Math.random()<.22)drop("sapling",1,leaf.x+16,leaf.cellY-12);}}}
+      } else if (type === "treeLeaf") {
+        if(Math.random()<.22)drop("sapling",1,obj.x+16,obj.cellY-12);
       } else if (type === "tree") {
         if (!worldSettings.automaticFelling) {
           obj.hp = (obj.hp || 4) - 1;
@@ -2210,7 +2223,7 @@
 
     function objectName(o) {
       const names = {
-        tree: "Tree", rock: "Rock", berry: "Berry bush",
+        tree: "Tree", treeWood: "Tree trunk", treeLeaf: "Tree leaves", rock: "Rock", berry: "Berry bush",
         fiber: "Wild plants", flower: "Flower",
         log: "Fallen log", ore: "Ore deposit"
       };
@@ -2641,7 +2654,7 @@
         }
       } else if (near.type === 'bed') {
         if (currentHouse()) {
-          sleeping = true; sleepWakeDay = day + (time >= 360 ? 1 : 0); player.vx = 0; player.vy = 0;
+          sleeping = true; sleepWakeDay = (time >= 360 && time < 1080) ? day + 1 : day; player.vx = 0; player.vy = 0;
           player.health = Math.min(100, player.health + 18); player.stamina = 100;
           show("You fall asleep. Time will fast-forward until morning.");
         } else {
@@ -3075,6 +3088,8 @@
       if (x < -100 || x > W + 100) return;
 
       if (o.type === "tree") drawTree(x, y, o);
+      if (o.type === "treeWood") {ctx.fillStyle="#79502f";ctx.fillRect(x,y-TILE,TILE,TILE);ctx.fillStyle="#a97745";ctx.fillRect(x+8,y-TILE+3,16,TILE-6);ctx.strokeStyle="#51351f";ctx.strokeRect(x+.5,y-TILE+.5,TILE-1,TILE-1);ctx.strokeStyle="#5b3b25";ctx.beginPath();ctx.moveTo(x+8,y-TILE+20);ctx.lineTo(x+24,y-TILE+20);ctx.moveTo(x+8,y-TILE+42);ctx.lineTo(x+24,y-TILE+42);ctx.stroke();}
+      if (o.type === "treeLeaf") {const greens=[["#173f2a","#24613a","#347b45"],["#244b2c","#397a3d","#6b9d43"],["#254d39","#397c63","#68a58a"],["#493d25","#79613a","#a18a4d"]][o.leafStyle||0];ctx.fillStyle=greens[0];ctx.fillRect(x+2,y-TILE+2,TILE-4,TILE-4);ctx.fillStyle=greens[1];ctx.fillRect(x+6,y-TILE+6,TILE-12,TILE-12);ctx.fillStyle=greens[2];ctx.fillRect(x+9,y-TILE+9,8,8);ctx.strokeStyle="#183d28";ctx.strokeRect(x+2.5,y-TILE+2.5,TILE-5,TILE-5);}
 
       if (o.type === "rock") {
         ctx.fillStyle = "#424d53";
@@ -3822,7 +3837,7 @@
       ctx.fillRect(px + 14, py + player.h - 7, 7, 7);
       for(const fx of playerActionEffects){
         const t=fx.life/fx.duration,ang=fx.angle+(t-.5)*(fx.kind==="attack"?1.55:1.15),rad=fx.kind==="attack"?39:30,cx=px+player.w/2,cy=py+player.h/2;
-        ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.scale(.86,.86);ctx.rotate(ang+Math.PI/2);
+        ctx.save();ctx.globalAlpha=1-t;ctx.translate(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad);ctx.scale(.72,.72);ctx.rotate(ang+Math.PI/2);
         if(fx.kind==="attack"){
           ctx.strokeStyle="#f4e5b1";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,38,-1.05,1.05);ctx.stroke();
           ctx.fillStyle=fx.tool==="stoneSword"?"#aeb8c4":"#a66b3d";ctx.strokeStyle="#49301f";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(0,-41);ctx.lineTo(4,-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#80502d";ctx.fillRect(-3,-7,6,21);
