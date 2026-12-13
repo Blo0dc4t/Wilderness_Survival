@@ -2360,34 +2360,34 @@
       wolfDeath: "https://sfxmint.com/dl/creature-death-16.mp3"
     };
     function stopFootsteps(){
-      if(activeFootstepAudio){activeFootstepAudio.pause();activeFootstepAudio.currentTime=0;}
-      activeFootstepAudio=null;activeFootstepMaterial=null;
-    }
-    function stopFootsteps(){
       if(activeFootstepTimer){clearTimeout(activeFootstepTimer);activeFootstepTimer=null;}
       if(activeFootstepAudio){activeFootstepAudio.pause();activeFootstepAudio.currentTime=0;}
       activeFootstepAudio=null;activeFootstepMaterial=null;
     }
     let activeFootstepTimer=null;
     function playFootstepPulse(){
-      if(!activeFootstepAudio||activeFootstepAudio.paused)return;
-      activeFootstepAudio.currentTime=0;
-      activeFootstepAudio.play().catch(()=>{});
-      activeFootstepTimer=setTimeout(()=>{
-        if(!activeFootstepAudio)return;
-        activeFootstepAudio.pause();
-        activeFootstepAudio.currentTime=0;
-        activeFootstepTimer=setTimeout(playFootstepPulse,24);
-      },92);
+      const audio=activeFootstepAudio;
+      if(!audio)return;
+      audio.currentTime=0;
+      audio.play().then(()=>{
+        if(activeFootstepAudio!==audio)return;
+        activeFootstepTimer=setTimeout(()=>{
+          if(activeFootstepAudio!==audio)return;
+          audio.pause();
+          audio.currentTime=0;
+          activeFootstepTimer=setTimeout(playFootstepPulse,55);
+        },105);
+      }).catch(()=>{});
     }
     function playLibraryClip(url,volume=.35,rateVariation=.025,maxAudibleDuration=.095){
       if(!url)return;
       try{
         const audio=new Audio(url);audio.preload="auto";audio.volume=volume;
         audio.playbackRate=1+(Math.random()*2-1)*rateVariation;
+        audio.addEventListener("playing",()=>{
+          setTimeout(()=>{audio.pause();audio.currentTime=0;},maxAudibleDuration*1000);
+        },{once:true});
         audio.play().catch(()=>{});
-        // Every action is a tiny sound pulse; the next action triggers it again.
-        setTimeout(()=>{audio.pause();audio.currentTime=0;},maxAudibleDuration*1000);
       }catch(_){}
     }
     function soundMaterialForType(type){
