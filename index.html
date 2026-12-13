@@ -2672,42 +2672,33 @@
 
     function renderChest() {
       if (!chestOpen) return;
-      const cap = chestOpen.type === 'chest' ? 12 : chestOpen.type === 'largeChest' ? 24 : 36;
-      const stored = chestOpen.storage || {};
-      const rows = RESOURCE_SLOTS.map(id => {
-        const have = inv[id] || 0, inside = stored[id] || 0;
-        return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #ffffff20"><span>${itemIcons[id]} ${itemNames[id]} · ${have} carried / ${inside} stored</span><span><button onclick="chestTransfer('${id}',1)">Store 1</button> <button onclick="chestTransfer('${id}',-1)">Take 1</button></span></div>`;
-      }).join('');
-      document.getElementById('chestContent').innerHTML = `<p class="housing-small">Capacity: ${Object.values(stored).reduce((a, b) => a + b, 0)}/${cap} items. Stored items remain in this chest and are saved with the world.</p>${rows}`;
+      const cap=chestOpen.type==="chest"?12:chestOpen.type==="largeChest"?24:36;
+      const stored=chestOpen.storage||(chestOpen.storage={});
+      const ids=Object.keys(itemNames),total=Object.values(stored).reduce((a,b)=>a+(Number(b)||0),0);
+      const rows=(list,side)=>list.map(id=>{
+        const count=side==="player"?itemCount(id):(stored[id]||0);
+        if(count<=0&&side==="player")return "";
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;border-bottom:1px solid #ffffff20"><span>${itemIcons[id]||"▪"} ${itemNames[id]||id} <b>×${count}</b></span><button ${count<=0?"disabled":""} onclick="chestTransfer('${id}',${side==="player"?1:-1})">${side==="player"?"Store 1":"Take 1"}</button></div>`;
+      }).join("");
+      const carried=rows(ids,"player")||'<p class="housing-small">No items to store.</p>';
+      const contents=rows(ids.filter(id=>(stored[id]||0)>0),"chest")||'<p class="housing-small">This chest is empty.</p>';
+      document.getElementById("chestContent").innerHTML=`<p class="housing-small">Capacity: ${total}/${cap} items. Move items between inventories using Store and Take.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:55vh;overflow:auto"><section><b>YOUR INVENTORY</b>${carried}</section><section><b>CHEST INVENTORY</b>${contents}</section></div>`;
     }
-
-    function chestTransfer(id, direction) {
-      if (!chestOpen) return;
-      const cap = chestOpen.type === 'chest' ? 12 : chestOpen.type === 'largeChest' ? 24 : 36;
-      const stored = chestOpen.storage || (chestOpen.storage = {});
-      const total = Object.values(stored).reduce((a, b) => a + b, 0);
-      if (direction > 0) {
-        if ((inv[id] || 0) < 1) {
-          show('You do not have any ' + itemNames[id] + '.');
-          return;
-        }
-        if (total >= cap) {
-          show('This chest is full.');
-          return;
-        }
-        inv[id]--;
-        stored[id] = (stored[id] || 0) + 1;
-      } else {
-        if ((stored[id] || 0) < 1) {
-          show('There is none of that item stored here.');
-          return;
-        }
-        stored[id]--;
-        inv[id] = (inv[id] || 0) + 1;
+    function chestTransfer(id,direction) {
+      if(!chestOpen||!Object.prototype.hasOwnProperty.call(itemNames,id))return;
+      const cap=chestOpen.type==="chest"?12:chestOpen.type==="largeChest"?24:36;
+      const stored=chestOpen.storage||(chestOpen.storage={});
+      const total=Object.values(stored).reduce((a,b)=>a+(Number(b)||0),0);
+      if(direction>0){
+        if(itemCount(id)<1)return;
+        if(total>=cap){show("This chest is full.");return;}
+        setItemCount(id,itemCount(id)-1);stored[id]=(stored[id]||0)+1;
+      }else{
+        if((stored[id]||0)<1)return;
+        stored[id]--;setItemCount(id,itemCount(id)+1);
       }
-      updateUI();
-      renderChest();
-      saveWorld();
+      if(stored[id]<=0)delete stored[id];
+      updateUI();renderChest();saveWorld();
     }
 
     function closeChest() {
@@ -2824,15 +2815,12 @@
               const backgroundCount = interior.filter(v => backgroundAt(v.x, v.y)).length, total = interior.length, bgRatio = total ? backgroundCount / total : 0;
               const furnitureTypes = ["bed", "chair", "table", "fire", "torch", "plant", "chest", "largeChest", "reinforcedChest", "bench", "stoneBench"];
               const furniture = interior.filter(v => v.s && furnitureTypes.includes(v.s.type)).map(v => v.s);
-              if (furniture.some(st => !["bench", "stoneBench"].includes(st.type) && !backgroundAt(Math.round(st.x / TILE), Math.round(st.cellY / TILE)))) continue;
               const px = Math.floor((player.x + player.w / 2) / TILE), py = Math.floor((player.y + player.h / 2) / TILE);
               const contains = px > left && px < right && py > top && py < bottom;
-              if (bgRatio < .25) continue;
-              const structural = 22 + Math.min(8, bgRatio * 8), space = Math.max(0, 15 - Math.max(0, total - 48) * .6);
-              const furnitureScore = Math.min(30, furniture.reduce((n, v) => n + ({ bed: 8, chair: 4, table: 5, fire: 7, torch: 5, plant: 4, chest: 2, largeChest: 3, reinforcedChest: 3, bench: 2, stoneBench: 2 }[v.type] || 0), 0));
-              const lighting = furniture.some(v => v.type === "fire" || v.type === "torch") ? 15 : 0;
-              const decoration = Math.min(10, furniture.filter(v => v.type === "plant").length * 5);
-              const score = Math.max(0, Math.min(100, Math.round(structural + space + furnitureScore + lighting + decoration)));
+              const structural = 0, space = 0;
+              const furnitureScore = Math.min(100, furniture.reduce((n, v) => n + ({ bed: 20, chair: 12, table: 14, fire: 12, torch: 10, plant: 12 }[v.type] || 0), 0));
+              const lighting = 0, decoration = 0;
+              const score = furnitureScore;
               const level = score < 20 ? "No Shelter" : score < 40 ? "Basic Shelter" : score < 60 ? "Simple Home" : score < 80 ? "Comfortable Home" : "Excellent Home";
               found.push({ id: ++id, left, right, top, bottom, width, height, interior, furniture, contains, score, level, bgRatio, backgroundCount, total, doors: 1 });
             }
@@ -2862,7 +2850,7 @@
     }
 
     function furnitureScoreForDisplay(h) {
-      return Math.min(30, h.furniture.reduce((n, s) => n + ({ bed: 8, chair: 4, table: 5, fire: 7, torch: 5, plant: 4, chest: 2, largeChest: 3, reinforcedChest: 3, bench: 2, stoneBench: 2 }[s.type] || 0), 0));
+      return Math.min(100, h.furniture.reduce((n, s) => n + ({ bed: 20, chair: 12, table: 14, fire: 12, torch: 10, plant: 12 }[s.type] || 0), 0));
     }
 
     function renderHousing() {
@@ -2911,7 +2899,7 @@
       if (!h.furniture.some(s => s.type === 'bed')) suggestions.push('Add a bed for better rest.');
       if (!h.furniture.some(s => s.type === 'plant')) suggestions.push('Add plants for decoration comfort.');
       if (h.score < 80) suggestions.push('Improve the room and add useful furniture to raise comfort.');
-      root.innerHTML = `<div class="housing-grid"><section><div class="house-card"><b>${inside ? 'Your current home' : 'Detected home'}</b><div class="housing-small">Select house: <select onchange="viewHouseId=Number(this.value);renderHousing()">${detectedHouses.map(v => `<option value="${v.id}" ${v.id === h.id ? 'selected' : ''}>House ${v.id} · ${v.score}/100</option>`).join('')}</select></div><div class="housing-small">Room ${h.width} × ${h.height} tiles · ${h.total} interior tiles · ${h.doors} door(s)</div><div class="house-map" style="grid-template-columns:repeat(${h.width + 2},24px)">${tiles}</div><div class="housing-small">The miniature uses the actual placed tiles in this room.</div></div><div class="housing-section"><b>Comfort: ${h.score}/100 — ${h.level}</b><div class="house-meter"><span style="width:${h.score}%"></span></div><div class="housing-small">Structure ${Math.round(22 + h.bgRatio * 8)} · Furniture ${furnitureScoreForDisplay(h)} · Lighting ${h.furniture.some(s => s.type === 'fire' || s.type === 'torch') ? 15 : 0} · Space up to 15 · Decoration ${Math.min(10, h.furniture.filter(s => s.type === 'plant').length * 5)}</div></div></section><section><div class="housing-section"><b>Furniture and active effects</b><ul>${furniture}</ul><div class="housing-small">Furniture bonuses only apply while you are inside the recognised house.</div></div><div class="housing-section"><b>Inspection and improvements</b><ul>${suggestions.map(v => `<li>${v}</li>`).join('') || '<li>Excellent! Your home is well equipped.</li>'}</ul><div class="housing-small">House recognition requires a block-built roof, floor and side walls, a door, and background wall lining. Special floor and wall pieces are not required.</div></div><button class="recipe ready" onclick="cycleHouse()">View next house (${detectedHouses.length} found)</button></section></div>`;
+      root.innerHTML = `<div class="housing-grid"><section><div class="house-card"><b>${inside ? 'Your current home' : 'Detected home'}</b><div class="housing-small">Select house: <select onchange="viewHouseId=Number(this.value);renderHousing()">${detectedHouses.map(v => `<option value="${v.id}" ${v.id === h.id ? 'selected' : ''}>House ${v.id} · ${v.score}/100</option>`).join('')}</select></div><div class="housing-small">Room ${h.width} × ${h.height} tiles · ${h.total} interior tiles · ${h.doors} door(s)</div><div class="house-map" style="grid-template-columns:repeat(${h.width + 1},24px)">${tiles}</div><div class="housing-small">The miniature uses the actual placed tiles in this room.</div></div><div class="housing-section"><b>Comfort: ${h.score}/100 — ${h.level}</b><div class="house-meter"><span style="width:${h.score}%"></span></div><div class="housing-small">Furniture bonuses ${furnitureScoreForDisplay(h)} · Room size and walls do not add comfort</div></div></section><section><div class="housing-section"><b>Furniture and active effects</b><ul>${furniture}</ul><div class="housing-small">Furniture bonuses only apply while you are inside the recognised house.</div></div><div class="housing-section"><b>Inspection and improvements</b><ul>${suggestions.map(v => `<li>${v}</li>`).join('') || '<li>Excellent! Your home is well equipped.</li>'}</ul><div class="housing-small">House recognition requires a block-built roof, floor and side walls, a door, and background wall lining. Special floor and wall pieces are not required.</div></div><button class="recipe ready" onclick="cycleHouse()">View next house (${detectedHouses.length} found)</button></section></div>`;
     }
 
     function cycleHouse() {
@@ -4557,6 +4545,12 @@
       );
     }
 
+    const HOME_FURNITURE_TYPES = ["bed","chair","table","fire","torch","plant"];
+    function isInsideDetectedHouseCell(cell) {
+      const col=Math.round(cell.x/TILE),row=Math.round(cell.y/TILE);
+      return detectedHouses.some(h=>col>h.left&&col<h.right&&row>h.top&&row<h.bottom);
+    }
+
     function placementLayer(id) {
       if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(id)) return "background";
       if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "ladder"].includes(id)) return "decoration";
@@ -4578,6 +4572,10 @@
         return false;
       }
       const cell = worldCell(point), layer = placementLayer(id);
+      if (HOME_FURNITURE_TYPES.includes(id)) {
+        detectHouses();
+        if (!isInsideDetectedHouseCell(cell)) { if (!deferRefresh) show("Build a complete house first, then place furniture inside it."); return false; }
+      }
       const blockItem = ["dirt","stone","wood","plank","triangle","stoneBrickTriangle"].includes(id);
       const worldType = id === "wood" ? "woodBlock" : id === "stone" ? "stoneBrickBlock" : id;
       const occupied = placementCellOccupied(cell, layer);
@@ -4611,6 +4609,7 @@
       const id = selectedItem();
       if (!isPlaceableItem(id) || itemCount(id) <= 0) return false;
       const c = worldCell(point), layer = placementLayer(id);
+      if (HOME_FURNITURE_TYPES.includes(id)) { detectHouses(); if (!isInsideDetectedHouseCell(c)) return false; }
       const occupied = placementCellOccupied(c, layer);
       const doorUpperOccupied = id === "door" && (structures.some(st => st.x === c.x && st.cellY === c.y - TILE && (st.layer || "foreground") !== "background") || solidWorldCell(Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1));
       const blockItem = ["dirt","stone","wood","plank","triangle","stoneBrickTriangle"].includes(id);
@@ -4620,6 +4619,15 @@
 
     function cellKey(c) {
       return c.x + ":" + c.y;
+    }
+
+    function openChestAt(point) {
+      const hit=structures.find(st=>["chest","largeChest","reinforcedChest"].includes(st.type)&&Math.abs(st.x+16-point.x)<=20&&Math.abs(st.cellY+16-point.y)<=24);
+      if(!hit)return false;
+      const px=player.x+player.w/2,py=player.y+player.h/2;
+      if(Math.hypot(hit.x+16-px,hit.cellY+16-py)>115){show("Move closer to open this chest.");return true;}
+      if(!hit.storage)hit.storage={};
+      chestOpen=hit;renderChest();document.getElementById("chestPanel").classList.remove("hidden");return true;
     }
 
     function openWorkbenchAt(point) {
@@ -4699,7 +4707,9 @@
       if (e.button === 2 && gameStarted && !dead && document.getElementById("inventory").classList.contains("hidden")) {
         const point = { x: mouseAction.screenX + camera.x, y: mouseAction.screenY + camera.y };
         const active = selectedItem();
-        if (!(isPlaceableItem(active) && itemCount(active) > 0) && !building && openWorkbenchAt(point)) {
+        if (openChestAt(point)) {
+          // Opening a chest takes priority over building placement.
+        } else if (!(isPlaceableItem(active) && itemCount(active) > 0) && !building && openWorkbenchAt(point)) {
           // Workstation interaction takes priority only outside building mode.
         } else {
           if (isPlaceableItem(active)) {
