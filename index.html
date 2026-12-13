@@ -4123,6 +4123,11 @@
       player.facing=face;
       const headItem = equippedClothing.head, torsoItem = equippedClothing.torso;
       const legItem = equippedClothing.legs, feetItem = equippedClothing.feet;
+      const tunicBase=torsoItem==="clothTunic"?"#8b9f67":"#526e88";
+      const tunicLight=torsoItem==="clothTunic"?"#b0bd83":"#7894ad";
+      const tunicShade=torsoItem==="clothTunic"?"#66794b":"#9bb3c5";
+      const trousersBase=legItem==="clothTrousers"?"#78604b":"#40566a";
+      const bootsBase=feetItem==="clothBoots"?"#78563b":"#60432f";
       const scaleY = crouched ? 42 / 55 : 1;
       const yPart = v => py + v * scaleY + bob;
       const hPart = v => v * scaleY;
@@ -4135,28 +4140,28 @@
         ctx.translate(px + (face === 1 ? 0 : player.w), 0);
         ctx.scale(face, 1);
         // Rear arm.
-        ctx.fillStyle = torsoItem ? "#526e88" : "#304a3c";
+        ctx.fillStyle = torsoItem ? tunicBase : "#304a3c";
         ctx.fillRect(5, torsoTop + 5 - step * 0.45, 5, 10);
         ctx.fillStyle = "#d5aa7c";
         ctx.fillRect(5, torsoTop + 13 - step * 0.45, 5, 5);
         // Thick offset legs and short alternating steps.
         const farShift = step > 0 ? 2 : -1, nearShift = step < 0 ? 2 : -1;
         const farLift = step > 0.2 ? 1 : 0, nearLift = step < -0.2 ? 1 : 0;
-        ctx.fillStyle = legItem ? "#40566a" : "#302820";
+        ctx.fillStyle = legItem ? trousersBase : "#302820";
         ctx.fillRect(12, legTop + 1, 8, legHeight - 1);
-        ctx.fillStyle = feetItem ? "#60432f" : "#26211c";
+        ctx.fillStyle = feetItem ? bootsBase : "#26211c";
         ctx.fillRect(11 + farShift, footTop - farLift, 10, footHeight);
-        ctx.fillStyle = torsoItem ? "#526e88" : "#263e33";
+        ctx.fillStyle = torsoItem ? tunicBase : "#263e33";
         ctx.fillRect(5, torsoTop, 15, torsoHeight);
-        ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
+        ctx.fillStyle = torsoItem ? tunicLight : "#3b5947";
         ctx.fillRect(5, torsoTop + 2, 9, Math.max(4, torsoHeight - 5));
-        ctx.fillStyle = torsoItem ? "#9bb3c5" : "#304a3c";
+        ctx.fillStyle = torsoItem ? tunicShade : "#304a3c";
         ctx.fillRect(14, torsoTop + 2, 5, Math.max(4, torsoHeight - 5));
-        ctx.fillStyle = legItem ? "#526b82" : "#49392c";
+        ctx.fillStyle = legItem ? (legItem==="clothTrousers"?"#9a8065":"#526b82") : "#49392c";
         ctx.fillRect(7, legTop, 9, legHeight);
-        ctx.fillStyle = feetItem ? "#76543a" : "#3c3029";
+        ctx.fillStyle = feetItem ? (feetItem==="clothBoots"?"#a27b55":"#76543a") : "#3c3029";
         ctx.fillRect(6 + nearShift, footTop - nearLift, 11, footHeight);
-        ctx.fillStyle = feetItem ? "#9a7654" : "#70513a";
+        ctx.fillStyle = feetItem ? (feetItem==="clothBoots"?"#c09a6d":"#9a7654") : "#70513a";
         ctx.fillRect(7 + nearShift, footTop - nearLift + 1, 7, 2);
         // Side-profile head.
         ctx.fillStyle = "#d5aa7c";
@@ -4196,7 +4201,7 @@
         ctx.fillRect(left, torsoTop, 16, torsoHeight);
         ctx.fillStyle = torsoItem ? "#7894ad" : "#3b5947";
         ctx.fillRect(left + 2, torsoTop + 2, 12, Math.max(4, torsoHeight - 5));
-        ctx.fillStyle = torsoItem ? "#9bb3c5" : "#52715a";
+        ctx.fillStyle = torsoItem ? tunicShade : "#52715a";
         ctx.fillRect(left + 3, torsoTop + 3, 4, 3);
         ctx.fillStyle=torsoItem?"#526e88":"#304a3c";if(!actionActive||face>0)ctx.fillRect(left-4,torsoTop+5+armSway,5,10);if(!actionActive||face<0)ctx.fillRect(left+15,torsoTop+5-armSway,5,10);
         ctx.fillStyle="#d5aa7c";if(!actionActive||face>0)ctx.fillRect(left-4,torsoTop+13+armSway,5,5);if(!actionActive||face<0)ctx.fillRect(left+15,torsoTop+13-armSway,5,5);
