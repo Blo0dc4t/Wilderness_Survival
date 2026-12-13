@@ -4033,25 +4033,24 @@
         ctx.fillRect(px + 12 - shuffle, py + 19, 9, 5);
       } else {
         // Standing movement uses the same alternating, rhythmic motion as crouching.
-        const walking = player.ground && Math.abs(player.vx) > 8;
-        // A slower, wider step makes the walk cycle readable at the game's small sprite size.
-        const phase = performance.now() / 115;
+        const walking = Math.abs(player.vx) > 8;
+        // Simple, deliberately visible two-step walk cycle.
+        const phase = performance.now() / 150;
         const step = walking ? Math.sin(phase) : 0;
-        const liftA = walking ? Math.max(0, step) * 3.5 : 0;
-        const liftB = walking ? Math.max(0, -step) * 3.5 : 0;
-        const bodyBob = walking ? (1 - Math.cos(phase * 2)) * 1.25 : 0;
-        const lean = walking ? step * 0.8 : 0;
+        const liftA = walking ? Math.max(0, step) * 5 : 0;
+        const liftB = walking ? Math.max(0, -step) * 5 : 0;
+        const bodyBob = walking ? Math.abs(step) * 2 : 0;
         ctx.fillStyle = "#304a3c";
-        ctx.fillRect(px + lean, py + 12 + bodyBob, player.w, player.h - 12 - bodyBob);
+        ctx.fillRect(px, py + 12 + bodyBob, player.w, player.h - 12 - bodyBob);
         ctx.fillStyle = "#d5aa7c";
-        ctx.fillRect(px + 3 + lean, py + bodyBob, 18, 18);
+        ctx.fillRect(px + 3, py + bodyBob, 18, 18);
         ctx.fillStyle = "#49392c";
-        ctx.fillRect(px + 2 + lean, py + bodyBob, 20, 6);
+        ctx.fillRect(px + 2, py + bodyBob, 20, 6);
         ctx.fillStyle = "#242b28";
-        ctx.fillRect(px + (player.facing === 1 ? 15 : 3) + lean, py + 7 + bodyBob, 4, 4);
+        ctx.fillRect(px + (player.facing === 1 ? 15 : 3), py + 7 + bodyBob, 4, 4);
         ctx.fillStyle = "#3c3029";
-        ctx.fillRect(px + 2 + step * 3, py + player.h - 7 - liftA, 8, 7);
-        ctx.fillRect(px + 14 - step * 3, py + player.h - 7 - liftB, 8, 7);
+        ctx.fillRect(px + 1 + step * 4, py + player.h - 7 - liftA, 9, 7);
+        ctx.fillRect(px + 14 - step * 4, py + player.h - 7 - liftB, 9, 7);
       }
       for(const fx of playerActionEffects){
         // Keep the hand anchored at the same distance for mining and combat;
