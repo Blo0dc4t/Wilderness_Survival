@@ -1689,9 +1689,7 @@
       }
     }
 
-    function recipeOutput(r) {
-      return r.tool || r.structure || r.output || (r.food ? "food" : null);
-    }
+    function recipeOutput(r){return r.structure||r.output||(r.food?"food":null);}
 
     const clothingSlots = { clothCap: "head", clothTunic: "torso", clothTrousers: "legs", clothBoots: "feet", grapplingHook: "accessory" };
     const clothingLabels = { head: "Head", torso: "Torso", legs: "Legs", feet: "Feet", accessory: "Accessory" };
@@ -2006,7 +2004,6 @@
         `${r.name} ${Object.entries(r.cost).map(([k, v]) => v + " " + k).join(" ")}`.toLowerCase().includes(search)
       );
       document.getElementById("recipes").innerHTML = list.map(({ r, i }) => {
-        const owned = r.tool && tools[r.tool];
         const stationType = recipeStationType(r);
         const station = stationType ? (itemNames[stationType] || ({ fire: "Campfire", stoneBench: "Stonemason's bench" }[stationType]) || stationType) : null;
         const atStation = recipeHasStationAccess(r);
@@ -2015,9 +2012,9 @@
         const ready = maxAvailable > 0 && atStation;
         const cost = Object.entries(r.cost).map(([k, v]) => v + " " + (itemNames[k] || k)).join(", ") + (r.pack ? ` · +${r.pack} inventory slots` : "");
         const output = recipeOutput(r), icon = itemIconMarkup(output) || "⚒";
-        const reason = [...(station && !atStation ? [`Requires ${station}`] : []), ...(missing.length ? [`Missing: ${missing.join(", ")}`] : []), ...(owned ? ["Already owned"] : [])].join(" · ");
+        const reason = [...(station && !atStation ? [`Requires ${station}`] : []), ...(missing.length ? [`Missing: ${missing.join(", ")}`] : [])].join(" · ");
         const tip = `${r.name}\nCost: ${cost}\n${reason || "Ready to craft"}`;
-        const status = station && !atStation ? `Requires: ${station}` : missing.length ? `Missing: ${missing.join(", ")}` : owned ? "Already owned" : "Ready to craft";
+        const status = station && !atStation ? `Requires: ${station}` : missing.length ? `Missing: ${missing.join(", ")}` : "Ready to craft";
         return `<button title="${tip.replaceAll('"', '&quot;')}" class="recipe ${ready ? "ready" : "unready"} ${selectedRecipe === i ? "chosen" : ""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}<br>${status}${maxAvailable > 0 ? ` · Max: ${maxAvailable}` : ""}</small></span></span><b>${selectedRecipe === i ? "×" + queuedCrafts : (ready ? "✓" : "🔒")}</b></button>`;
       }).join("") || '<div class="item">No matching recipes.</div>';
     }
@@ -2079,7 +2076,7 @@
           // A crafted item has one inventory entry; syncSlots removes any stale duplicate entries.
           slots[index] = output;
         }
-        show(made ? `Crafted ${made} ${r.name}${made === 1 ? "" : "s"}.` : (r.tool && tools[r.tool] ? "You already have this tool." : "Not enough materials to craft this."));
+        show(made ? `Crafted ${made} ${r.name}${made === 1 ? "" : "s"}.` : "Not enough materials to craft this.");
         selectedRecipe = -1;
         queuedCrafts = 0;
         updateUI();
@@ -2448,114 +2445,7 @@
         String(Math.floor(time % 60)).padStart(2, "0");
     }
 
-    // Resource gathering
-    function nearestObject() {
-      let px = player.x + player.w / 2;
-      let py = player.y + player.h / 2;
-      let nearby = objects.filter(o => {
-        let ox = o.x + 16;
-        let oy = o.y - 18;
-        let dx = Math.abs(ox - px);
-        let dy = Math.abs(oy - py);
-        return dx < 95 && dy < 115;
-      });
-      nearby.sort((a, b) =>
-        Math.hypot(a.x + 16 - px, a.y - py) -
-        Math.hypot(b.x + 16 - px, b.y - py)
-      );
-      return nearby[0];
-    }
-
-    function objectName(o) {
-      const names = {
-        tree: "Tree", rock: "Rock", berry: "Berry bush",
-        fiber: "Wild plants", flower: "Flower",
-        log: "Fallen log", ore: "Ore deposit"
-      };
-      return names[o.type] || "Resource";
-    }
-
-    function interact() {
-      const before = { ...inv };
-      let o = nearestObject();
-      if (!o) {
-        show("No resources nearby. Move closer!");
-        return;
-      }
-
-      if (o.type === "tree") {
-        if (!tools.woodAxe && !tools.axe) {
-          show("You need a wooden axe. Gather fallen logs to craft one!");
-          return;
-        }
-        o.hp--;
-        if (tools.axe) {
-          inv.wood += 3;
-          inv.sticks += 2;
-        } else {
-          inv.wood += 1;
-          inv.sticks += 1;
-        }
-        if (o.hp <= 0) {
-          objects.splice(objects.indexOf(o), 1);
-          inv.wood += tools.axe ? 5 : 2;
-          show("Tree chopped down! You collected wood and sticks.");
-        } else {
-          show(tools.axe ? "Chopped wood efficiently." : "You cut some wood with your wooden axe.");
-        }
-      } else if (o.type === "rock") {
-        if (!tools.woodPickaxe && !tools.pickaxe) {
-          show("You need a wooden pickaxe. Gather fallen logs to craft one!");
-          return;
-        }
-        o.hp--;
-        inv.stone += tools.pickaxe ? 3 : 1;
-        if (o.hp <= 0) {
-          objects.splice(objects.indexOf(o), 1);
-          inv.stone += tools.pickaxe ? 5 : 2;
-          show("Rock mined! You collected stone.");
-        } else {
-          show(tools.pickaxe ? "Mined stone efficiently." : "You chipped off some stone with your wooden pickaxe.");
-        }
-      } else if (o.type === "berry") {
-        inv.berries += 4;
-        objects.splice(objects.indexOf(o), 1);
-        show("Collected 4 berries!");
-      } else if (o.type === "fiber") {
-        inv.fiber += 3;
-        objects.splice(objects.indexOf(o), 1);
-        show("Collected 3 plant fibers!");
-      } else if (o.type === "flower") {
-        inv.flowers += 2;
-        inv.fiber++;
-        objects.splice(objects.indexOf(o), 1);
-        show("Collected flowers and plant fiber.");
-      } else if (o.type === "log") {
-        inv.wood += 4;
-        inv.sticks += 2;
-        objects.splice(objects.indexOf(o), 1);
-        show("Collected fallen wood!");
-      } else if (o.type === "ore") {
-        if (!tools.pickaxe) {
-          show("You need a stone pickaxe to mine ore.");
-          return;
-        }
-        o.hp--;
-        inv.ore += 2;
-        inv.stone++;
-        if (o.hp <= 0) {
-          objects.splice(objects.indexOf(o), 1);
-          inv.ore += 3;
-          show("Ore deposit mined!");
-        } else {
-          show("Collected some ore.");
-        }
-      }
-      for (const id of RESOURCE_SLOTS) {
-        if ((inv[id] || 0) > (before[id] || 0)) prioritizePickupSlot(id);
-      }
-      updateUI();
-    }
+    // Resource gathering now uses the common mining and interaction pipeline.
 
     function chestCapacity(chest){return chest?.type==="chest"?12:chest?.type==="largeChest"?24:36;}
     function renderChest(){
