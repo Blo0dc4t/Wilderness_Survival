@@ -1678,7 +1678,6 @@
 
     function maxCraftable(r) {
       if (!r) return 0;
-      if (r.tool && tools[r.tool]) return 0;
       return Math.min(99, ...Object.entries(r.cost || {}).map(([id, amount]) =>
         Math.floor(itemCount(id) / Math.max(1, amount))
       ));
@@ -1887,9 +1886,6 @@
       for (const [id, count] of Object.entries(craftedCounts)) {
         if (id !== "benchUnlocked" && itemNames[id] && count > 0 && !owned.includes(id)) owned.push(id);
       }
-      for (const [id, on] of Object.entries(tools)) {
-        if (on && !owned.includes(id)) owned.push(id);
-      }
       const valid = new Set(owned);
       // One item type has one slot identity; its quantity lives in itemCount().
       // Preserve hotbar placement first, then discard duplicate/stale bag entries.
@@ -2077,7 +2073,6 @@
         const made = Math.min(Math.max(0, queuedCrafts), maxCraftable(r));
         if (made > 0) {
           pay(r.cost, made);
-          if (r.tool) tools[r.tool] = true;
           if (r.food) player.hunger = Math.min(100, player.hunger + 35 * made);
           if (r.pack) bagSlots.push(...Array(r.pack * made).fill(null));
           setItemCount(output, itemCount(output) + (r.pack ? made : (r.amount || 1) * made));
@@ -4948,7 +4943,8 @@
     // Legacy tools in existing saves become equivalent component-built items.
     const oldLoadWorld=loadWorld;
     loadWorld=function(){
-      try{const saved=JSON.parse(localStorage.getItem("wildernessSaveV8")||"null");if(saved?.customTools){customTools=saved.customTools;nextCustomToolId=saved.nextCustomToolId||1;}}catch(e){}
+      try{const saved=JSON.parse(localStorage.getItem("wildernessSaveV8")||"null");if(saved?.customTools){customTools=saved.customTools;nextCustomToolId=saved.nextCustomToolId||1;}else{customTools={};nextCustomToolId=1;}}catch(e){}
+      tools={woodAxe:false,woodPickaxe:false,axe:false,pickaxe:false,woodSword:false,stoneSword:false};
       const ok=oldLoadWorld();if(!ok)return false;
       customTools=customTools||{};
       if(inv.ore>0){craftedCounts.copperOre=(craftedCounts.copperOre||0)+inv.ore;inv.ore=0;}
@@ -4974,7 +4970,7 @@
       return true;
     };
     const oldSaveWorld=saveWorld;
-    saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
+    saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;delete d.tools;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
     const oldNewWorld=newWorld;
     newWorld=function(){customTools={};nextCustomToolId=1;for(const id of Object.keys(sharedItemSvg))if(id.startsWith("modTool_")){delete sharedItemSvg[id];sharedWorldTypes.delete(id);delete sharedWorldImageCache[id];delete itemNames[id];delete itemIcons[id];}localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
     // Workstation footprint helpers: a furnace is one entity occupying four adjacent cells.
