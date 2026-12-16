@@ -3119,11 +3119,14 @@
         if (messageTimer <= 0) document.getElementById("message").style.display = "none";
       }
 
-      let nearby = nearestObject();
-      let prompt = document.getElementById("prompt");
-      if (nearby && gameStarted && !dead) {
+      // Base the mining hint on the same pointer target used by the mining system.
+      // The former nearestObject/objectName helpers no longer exist.
+      const nearbyTarget = getDigTarget(mouseWorld);
+      const prompt = document.getElementById("prompt");
+      if (nearbyTarget && canReach(mouseWorld) && gameStarted && !dead) {
         prompt.classList.remove("hidden");
-        prompt.textContent = "Left-click / hold to mine " + objectName(nearby);
+        const targetLabel = String(nearbyTarget.type || "object").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+        prompt.textContent = "Left-click / hold to mine " + targetLabel;
       } else {
         prompt.classList.add("hidden");
       }
