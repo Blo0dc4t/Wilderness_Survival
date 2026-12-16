@@ -4755,6 +4755,8 @@
     const oldItemIconMarkup=itemIconMarkup;
     itemIconMarkup=function(id){return modularItemIcon(id)||oldItemIconMarkup(id);};
     getToolStats=function(id){return modularToolStats(id);};
+    const oldCanReach=canReach;
+    canReach=function(point){const stats=getToolStats(selectedTool()),multiplier=stats?.reach||1,px=player.x+player.w/2,py=player.y+player.h/2;return Math.abs(point.x-px)<=170*multiplier&&Math.abs(point.y-py)<=145*multiplier;};
     function wearModularTool(amount=1){
       const id=selectedItem(),t=customTools[id];if(!t)return;
       t.durability=Math.max(0,t.durability-amount);
@@ -4767,7 +4769,8 @@
       if(attackCooldown>0)return false;attackCooldown=.48;
       const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=targetPoint||{x:cx+player.facing*90,y:cy},angle=Math.atan2(aim.y-cy,aim.x-cx);
       addPlayerActionEffect("attack",aim);
-      const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=92&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
+      const reach=92*(getToolStats(selectedItem())?.reach||1);
+      const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=reach&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
       if(!hits.length)show("You swing at empty air.");
       for(const h of hits){const e=h.e,stats=getToolStats(selectedItem()),damage=stats?stats.damage:2;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240;e.vy=Math.min(e.vy||0,-105);
         if(e.hp<=0){spawnAnimalDeathFragments(e);enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;setItemCount("hide",itemCount("hide")+(e.type==="deer"?2:1));if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}
