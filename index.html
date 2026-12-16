@@ -4712,7 +4712,7 @@
       blade_wood:"🗡️",blade_stone:"🗡️",blade_copper:"🗡️",blade_iron:"🗡️",shaft_wood:"🪵",shaft_hardwood:"🪵",binding_fiber:"🧵",binding_leather:"🟫"};
     Object.assign(itemNames,modularItemNames);Object.assign(itemIcons,modularItemIcons);
     recipes.unshift(
-      {name:"Toolsmith's bench",cost:{plank:4,stone:3},structure:"toolBench",bench:true},
+      {name:"Toolsmith's bench",cost:{wood:6,sticks:3,fiber:2},structure:"toolBench"},
       {name:"Stone furnace",cost:{stone:12,wood:4},structure:"furnace"},
       {name:"Wooden pickaxe head",cost:{wood:2},output:"pickHead_wood",station:"toolBench"},
       {name:"Stone pickaxe head",cost:{stone:3},output:"pickHead_stone",station:"toolBench"},
@@ -4726,7 +4726,7 @@
       {name:"Stone blade",cost:{stone:4},output:"blade_stone",station:"toolBench"},
       {name:"Copper blade",cost:{copperIngot:2},output:"blade_copper",station:"toolBench"},
       {name:"Iron blade",cost:{ironIngot:2},output:"blade_iron",station:"toolBench"},
-      {name:"Wooden shaft",cost:{wood:2},output:"shaft_wood",bench:true},
+      {name:"Wooden shaft",cost:{wood:2},output:"shaft_wood",station:"toolBench"},
       {name:"Hardwood shaft",cost:{wood:4},output:"shaft_hardwood",bench:true},
       {name:"Fibre binding",cost:{fiber:2},output:"binding_fiber",station:"toolBench"},
       {name:"Leather binding",cost:{hide:2},output:"binding_leather",station:"toolBench"},
