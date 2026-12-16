@@ -4806,7 +4806,7 @@
     recipeHasStationAccess=function(r){
       const type=recipeStationType(r);if(!type)return true;if(activeCraftStation!==type)return false;
       const px=player.x+player.w/2,py=player.y+player.h/2;
-      return structures.some(st=>st.type===type&&Math.hypot(st.x+((st.footprintW||1)*TILE)/2-px,(st.cellY??st.y)+((st.footprintH||1)*TILE)/2-py)<145);
+      return structures.some(st=>{if(st.type!==type)return false;const c=workstationCenter(st);return Math.hypot(c.x-px,c.y-py)<145;});
     };
     // Legacy tools in existing saves become equivalent component-built items.
     const oldLoadWorld=loadWorld;
@@ -4846,6 +4846,7 @@
     function placementFootprint(id){return WORKSTATION_FOOTPRINTS[id]||{width:1,height:1};}
     function workstationCells(st){const footprint=WORKSTATION_FOOTPRINTS[st.type]||{width:st.footprintW||1,height:st.footprintH||1},w=st.footprintW||footprint.width,h=st.footprintH||footprint.height,c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r-h+1+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
     function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
+    function workstationCenter(st){const w=st.footprintW||placementFootprint(st.type).width,h=st.footprintH||placementFootprint(st.type).height;return {x:st.x+w*TILE/2,y:(st.cellY??st.y)+TILE/2-(h-1)*TILE/2};}
     const oldOccupied=placementCellOccupied;
     placementCellOccupied=function(cell,layer){const footprint=placementFootprint(selectedItem()),w=footprint.width,h=footprint.height,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>{const existing=st.layer||"foreground";return workstationCovers(st,c+x,r-h+1+y)&&(existing===layer||(layer==="foreground"&&existing==="decoration")||(selectedItem()==="furnace"&&existing!=="background"));}))return true;return oldOccupied(cell,layer);};
     const oldPlaceSelectedAt=placeSelectedAt;
@@ -4871,14 +4872,14 @@
       const hit=structures.find(st=>["toolBench","furnace"].includes(st.type)&&workstationCovers(st,Math.floor(point.x/TILE),Math.floor(point.y/TILE)));
       if(!hit)return oldOpenWorkbenchAt(point);
       const px=player.x+player.w/2,py=player.y+player.h/2;
-      if(Math.hypot(hit.x+((hit.footprintW||1)*TILE)/2-px,(hit.cellY??hit.y)+((hit.footprintH||1)*TILE)/2-py)>145){show("Move closer to use this workstation.");return true;}
+      const center=workstationCenter(hit);if(Math.hypot(center.x-px,center.y-py)>145){show("Move closer to use this workstation.");return true;}
       activeCraftStation=hit.type;toggleInventory(true);renderRecipes();show((hit.type==="toolBench"?"Toolsmith's Bench":"Stone Furnace")+": choose a recipe to craft.");return true;
     };
     const oldInteractFurniture=interactFurniture;
     interactFurniture=function(){
       const px=player.x+player.w/2,py=player.y+player.h/2;
-      const station=structures.filter(st=>["toolBench","furnace"].includes(st.type)).sort((a,b)=>Math.hypot(a.x+((a.footprintW||1)*TILE)/2-px,(a.cellY??a.y)+((a.footprintH||1)*TILE)/2-py)-Math.hypot(b.x+((b.footprintW||1)*TILE)/2-px,(b.cellY??b.y)+((b.footprintH||1)*TILE)/2-py))[0];
-      if(station&&Math.hypot(station.x+((station.footprintW||1)*TILE)/2-px,(station.cellY??station.y)+((station.footprintH||1)*TILE)/2-py)<145)return openWorkbenchAt({x:station.x+16,y:(station.cellY??station.y)+16});
+      const station=structures.filter(st=>["toolBench","furnace"].includes(st.type)).sort((a,b)=>{const ca=workstationCenter(a),cb=workstationCenter(b);return Math.hypot(ca.x-px,ca.y-py)-Math.hypot(cb.x-px,cb.y-py);})[0];
+      if(station){const center=workstationCenter(station);if(Math.hypot(center.x-px,center.y-py)<145)return openWorkbenchAt(center);}
       return oldInteractFurniture();
     };
     const oldStructureDropItem=structureDropItem;
