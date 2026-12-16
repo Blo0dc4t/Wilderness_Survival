@@ -1253,6 +1253,7 @@
     }
     function triangleSurfaceAt(st,worldX){const lx=Math.max(0,Math.min(TILE,worldX-st.x)),r=((st.rotation||0)%4+4)%4;return st.cellY+((r===0||r===2)?TILE-lx:lx);}
     function actorOverlapsSolid(x,y,w,h,blockOpenDoors=false){
+      if (!structureCellIndex) rebuildStructureCellIndex();
       // Sample the actor footprint against opaque block pixels, including rotated triangle masks.
       for(let sy=y+1;sy<y+h-1;sy+=2)for(let sx=x+1;sx<x+w-1;sx+=2){
         const col=Math.floor(sx/TILE),row=Math.floor(sy/TILE);
