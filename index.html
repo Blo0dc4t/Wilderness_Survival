@@ -2846,10 +2846,10 @@
 
     function loadWorld() {
       try {
-        const raw = localStorage.getItem('wildernessSaveV7') || localStorage.getItem('wildernessSaveV6') || localStorage.getItem('wildernessSaveV5') || localStorage.getItem('wildernessSaveV4') || localStorage.getItem('wildernessSaveV3') || localStorage.getItem('wildernessSaveV2');
+        const raw = localStorage.getItem('wildernessSaveV8') || localStorage.getItem('wildernessSaveV7') || localStorage.getItem('wildernessSaveV6') || localStorage.getItem('wildernessSaveV5') || localStorage.getItem('wildernessSaveV4') || localStorage.getItem('wildernessSaveV3') || localStorage.getItem('wildernessSaveV2');
         if (!raw) return false;
         const d = JSON.parse(raw);
-        if (![2, 3, 4, 5, 6, 7].includes(d.version) || !Array.isArray(d.terrain) || d.terrain.length !== WORLD_TILES) return false;
+        if (![2, 3, 4, 5, 6, 7, 8].includes(d.version) || !Array.isArray(d.terrain) || d.terrain.length !== WORLD_TILES) return false;
         seed = d.seed;
         terrain = d.terrain;
         objects = d.objects || [];
@@ -4853,6 +4853,217 @@
     window.addEventListener("beforeunload", saveWorld);
     updateUI();
     requestAnimationFrame(loop);
-  </script>
+  
+    // Modular equipment and multi-cell workstation extension.
+    // The old fixed tool recipes are removed; existing saved tools are migrated on load.
+    const MODULAR_COMPONENTS = {
+      pickHead_wood:{kind:"pickaxe",material:"wood",tier:1,speed:.85,damage:5,durability:55},
+      pickHead_stone:{kind:"pickaxe",material:"stone",tier:2,speed:1,damage:8,durability:100},
+      pickHead_copper:{kind:"pickaxe",material:"copper",tier:3,speed:1.18,damage:11,durability:150},
+      pickHead_iron:{kind:"pickaxe",material:"iron",tier:4,speed:1.38,damage:15,durability:230},
+      axeHead_wood:{kind:"axe",material:"wood",tier:1,speed:.9,damage:7,durability:60},
+      axeHead_stone:{kind:"axe",material:"stone",tier:2,speed:1.05,damage:12,durability:110},
+      axeHead_copper:{kind:"axe",material:"copper",tier:3,speed:1.22,damage:17,durability:165},
+      axeHead_iron:{kind:"axe",material:"iron",tier:4,speed:1.42,damage:23,durability:250},
+      blade_wood:{kind:"sword",material:"wood",tier:1,speed:1.12,damage:12,durability:65},
+      blade_stone:{kind:"sword",material:"stone",tier:2,speed:1,damage:19,durability:110},
+      blade_copper:{kind:"sword",material:"copper",tier:3,speed:1.08,damage:27,durability:170},
+      blade_iron:{kind:"sword",material:"iron",tier:4,speed:1.16,damage:36,durability:250}
+    };
+    const MODULAR_SHAFTS={shaft_wood:{speed:1,durability:1,reach:1},shaft_hardwood:{speed:.94,durability:1.45,reach:1.08}};
+    const MODULAR_BINDINGS={binding_fiber:{speed:1.04,durability:.85},binding_leather:{speed:1,durability:1.3}};
+    let customTools={},nextCustomToolId=1;
+    const legacyToolParts={woodAxe:["axeHead_wood","shaft_wood","binding_fiber"],axe:["axeHead_stone","shaft_wood","binding_fiber"],woodPickaxe:["pickHead_wood","shaft_wood","binding_fiber"],pickaxe:["pickHead_stone","shaft_wood","binding_fiber"],woodSword:["blade_wood","shaft_wood","binding_fiber"],stoneSword:["blade_stone","shaft_wood","binding_fiber"]};
+    const modularItemNames={
+      toolBench:"Toolsmith's bench",furnace:"Stone furnace",hide:"Animal hide",copperIngot:"Copper ingot",ironIngot:"Iron ingot",
+      pickHead_wood:"Wooden pickaxe head",pickHead_stone:"Stone pickaxe head",pickHead_copper:"Copper pickaxe head",pickHead_iron:"Iron pickaxe head",
+      axeHead_wood:"Wooden axe head",axeHead_stone:"Stone axe head",axeHead_copper:"Copper axe head",axeHead_iron:"Iron axe head",
+      blade_wood:"Wooden blade",blade_stone:"Stone blade",blade_copper:"Copper blade",blade_iron:"Iron blade",
+      shaft_wood:"Wooden shaft",shaft_hardwood:"Hardwood shaft",binding_fiber:"Fibre binding",binding_leather:"Leather binding"
+    };
+    const modularItemIcons={toolBench:"⚒️",furnace:"🔥",hide:"🟫",copperIngot:"🟠",ironIngot:"🔩",
+      pickHead_wood:"⛏️",pickHead_stone:"⛏️",pickHead_copper:"⛏️",pickHead_iron:"⛏️",axeHead_wood:"🪓",axeHead_stone:"🪓",axeHead_copper:"🪓",axeHead_iron:"🪓",
+      blade_wood:"🗡️",blade_stone:"🗡️",blade_copper:"🗡️",blade_iron:"🗡️",shaft_wood:"🪵",shaft_hardwood:"🪵",binding_fiber:"🧵",binding_leather:"🟫"};
+    Object.assign(itemNames,modularItemNames);Object.assign(itemIcons,modularItemIcons);
+    for(const id of ["woodAxe","woodPickaxe","axe","pickaxe","woodSword","stoneSword"])if(tools[id])tools[id]=false;
+    for(const r of recipes){} // Keep the recipe collection as the single source of crafting entries.
+    for(let i=recipes.length-1;i>=0;i--)if(recipes[i].tool&&legacyToolParts[recipes[i].tool])recipes.splice(i,1);
+    recipes.unshift(
+      {name:"Toolsmith's bench",cost:{plank:4,stone:3},structure:"toolBench",bench:true},
+      {name:"Stone furnace",cost:{stone:12,wood:4},structure:"furnace"},
+      {name:"Wooden pickaxe head",cost:{wood:2},output:"pickHead_wood",station:"toolBench"},
+      {name:"Stone pickaxe head",cost:{stone:3},output:"pickHead_stone",station:"toolBench"},
+      {name:"Copper pickaxe head",cost:{copperIngot:2},output:"pickHead_copper",station:"toolBench"},
+      {name:"Iron pickaxe head",cost:{ironIngot:2},output:"pickHead_iron",station:"toolBench"},
+      {name:"Wooden axe head",cost:{wood:2},output:"axeHead_wood",station:"toolBench"},
+      {name:"Stone axe head",cost:{stone:3},output:"axeHead_stone",station:"toolBench"},
+      {name:"Copper axe head",cost:{copperIngot:2},output:"axeHead_copper",station:"toolBench"},
+      {name:"Iron axe head",cost:{ironIngot:2},output:"axeHead_iron",station:"toolBench"},
+      {name:"Wooden blade",cost:{wood:3},output:"blade_wood",station:"toolBench"},
+      {name:"Stone blade",cost:{stone:4},output:"blade_stone",station:"toolBench"},
+      {name:"Copper blade",cost:{copperIngot:2},output:"blade_copper",station:"toolBench"},
+      {name:"Iron blade",cost:{ironIngot:2},output:"blade_iron",station:"toolBench"},
+      {name:"Wooden shaft",cost:{wood:2},output:"shaft_wood",bench:true},
+      {name:"Hardwood shaft",cost:{wood:4},output:"shaft_hardwood",bench:true},
+      {name:"Fibre binding",cost:{fiber:2},output:"binding_fiber",station:"toolBench"},
+      {name:"Leather binding",cost:{hide:2},output:"binding_leather",station:"toolBench"},
+      {name:"Smelt copper ingot",cost:{ore:1,wood:1},output:"copperIngot",station:"furnace"},
+      {name:"Smelt iron ingot",cost:{ore:2,wood:1},output:"ironIngot",station:"furnace"}
+    );
+    function createModularTool(head,shaft,binding){
+      const h=MODULAR_COMPONENTS[head];if(!h)return null;
+      const id="modTool_"+(nextCustomToolId++);
+      customTools[id]={head,shaft,binding,durability:Math.round(h.durability*MODULAR_SHAFTS[shaft].durability*MODULAR_BINDINGS[binding].durability)};
+      itemNames[id]=h.material[0].toUpperCase()+h.material.slice(1)+" "+(h.kind==="pickaxe"?"pickaxe":h.kind==="axe"?"axe":"sword");
+      itemIcons[id]=h.kind==="pickaxe"?"⛏️":h.kind==="axe"?"🪓":"🗡️";
+      const metal={wood:"#a66b3d",stone:"#929da3",copper:"#c47a43",iron:"#c4cbd0"}[h.material],wood=shaft==="shaft_hardwood"?"#5f3924":"#8b5b32",wrap=binding==="binding_leather"?"#80502d":"#c8b77a";
+      const handle=`<path d="M30 59 34 15" stroke="${wood}" stroke-width="8" stroke-linecap="round"/><path d="M29 39 35 33M29 44 35 38" stroke="${wrap}" stroke-width="3"/>`;
+      const headArt=h.kind==="pickaxe"?`<path d="M5 18Q15 5 32 7Q49 7 61 17Q52 17 43 20Q34 23 27 30Q16 36 8 29Z" fill="${metal}" stroke="#3f4549" stroke-width="3"/>`:h.kind==="axe"?`<path d="M34 7Q53 4 61 19L45 43 28 29 30 13Z" fill="${metal}" stroke="#3f4549" stroke-width="3"/>`:`<path d="M34 3 47 15 23 41 10 28Z" fill="${metal}" stroke="#3f4549" stroke-width="3"/>`;
+      sharedItemSvg[id]=handle+headArt;sharedWorldTypes.add(id);return id;
+    }
+    function modularToolStats(id){
+      const t=customTools[id];if(!t)return null;const h=MODULAR_COMPONENTS[t.head],sh=MODULAR_SHAFTS[t.shaft],bi=MODULAR_BINDINGS[t.binding];if(!h||!sh||!bi)return null;
+      return {...h,speed:h.speed*sh.speed*bi.speed,damage:h.damage,durability:t.durability,reach:sh.reach};
+    }
+    function modularItemIcon(id){
+      if(!customTools[id])return null;
+      return `<svg class="tool-art" viewBox="0 0 64 64" aria-hidden="true">${sharedItemSvg[id]}</svg>`;
+    }
+    const oldItemIconMarkup=itemIconMarkup;
+    itemIconMarkup=function(id){return modularItemIcon(id)||oldItemIconMarkup(id);};
+    const oldGetToolStats=typeof getToolStats==="function"?getToolStats:null;
+    getToolStats=function(id){return modularToolStats(id)||oldGetToolStats?.(id)||null;};
+    selectedTool=function(){const id=selectedItem();return getToolStats(id)?id:null;};
+    requiredToolFor=function(type){
+      if(["tree","treeTrunk","treeLeaf"].includes(type))return ["axe"];
+      if(["stone","stoneBrickBlock","rock","stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickFloor","stoneBrickRoof","stoneBrickTriangle"].includes(type))return ["pickaxe"];
+      if(type==="ore")return ["pickaxe"];
+      if(["wall","supportWall","door","floor","plankFloor","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","woodBlock","plank","triangle"].includes(type))return ["axe"];
+      return [];
+    };
+    toolIsCorrect=function(type){const req=requiredToolFor(type),stats=getToolStats(selectedTool());if(!req.length)return true;if(!stats)return false;const tier=type==="ore"?3:req[0]==="pickaxe"?2:1;return stats.kind===req[0]&&stats.tier>=tier;};
+    digInterval=function(o){const stats=getToolStats(selectedTool()),base={treeTrunk:.8,tree:.8,treeLeaf:.55,dirt:1.1,stone:1.25,rock:1.3,ore:1.45}[o?.type]||1;if(!stats)return base*3.2;const kind=["tree","treeTrunk","treeLeaf"].includes(o?.type)?"axe":"pickaxe";return base/(stats.speed*(stats.kind===kind?1:.48));};
+    function wearModularTool(amount=1){
+      const id=selectedItem(),t=customTools[id];if(!t)return;
+      t.durability=Math.max(0,t.durability-amount);
+      if(t.durability===0){delete customTools[id];delete craftedCounts[id];const i=hotbarSlots.indexOf(id);if(i>=0)hotbarSlots[i]=null;const j=bagSlots.indexOf(id);if(j>=0)bagSlots[j]=null;show("Your "+(itemNames[id]||"tool")+" has broken.");}
+      saveWorld();
+    }
+    const oldDigTarget=digTarget;
+    digTarget=function(target){const id=selectedItem(),before=customTools[id]?.durability,result=oldDigTarget(target);if(result&&before!==undefined&&customTools[id])wearModularTool(1);return result;};
+    attack=function(targetPoint=null){
+      if(attackCooldown>0)return false;attackCooldown=.48;
+      const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=targetPoint||{x:cx+player.facing*90,y:cy},angle=Math.atan2(aim.y-cy,aim.x-cx);
+      addPlayerActionEffect("attack",aim);
+      const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=92&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
+      if(!hits.length)show("You swing at empty air.");
+      for(const h of hits){const e=h.e,stats=getToolStats(selectedItem()),damage=stats?stats.damage:2;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240;e.vy=Math.min(e.vy||0,-105);
+        if(e.hp<=0){spawnAnimalDeathFragments(e);enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;setItemCount("hide",itemCount("hide")+(e.type==="deer"?2:1));if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}
+        else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");
+      }
+      if(hits.length)wearModularTool(2);updateUI();return true;
+    };
+    // Assemble UI is injected into the existing inventory, preserving the existing inventory and crafting flow.
+    const assembly=document.createElement("section");assembly.id="modularAssembly";assembly.className="inventory-section";
+    assembly.innerHTML=`<div class="section-label">⚒ MODULAR TOOL ASSEMBLY</div><div class="section-hint">Combine a head, shaft and binding. Materials determine mining tier, speed, damage, durability and reach.</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0">
+      <label style="font-size:11px;color:#e5c98e">Head<select id="modHead" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select head</option><option value="pickHead_wood">Wood pickaxe head</option><option value="pickHead_stone">Stone pickaxe head</option><option value="pickHead_copper">Copper pickaxe head</option><option value="pickHead_iron">Iron pickaxe head</option><option value="axeHead_wood">Wood axe head</option><option value="axeHead_stone">Stone axe head</option><option value="axeHead_copper">Copper axe head</option><option value="axeHead_iron">Iron axe head</option><option value="blade_wood">Wooden blade</option><option value="blade_stone">Stone blade</option><option value="blade_copper">Copper blade</option><option value="blade_iron">Iron blade</option></select></label>
+      <label style="font-size:11px;color:#e5c98e">Shaft<select id="modShaft" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select shaft</option><option value="shaft_wood">Wooden shaft</option><option value="shaft_hardwood">Hardwood shaft</option></select></label>
+      <label style="font-size:11px;color:#e5c98e">Binding<select id="modBinding" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select binding</option><option value="binding_fiber">Fibre binding</option><option value="binding_leather">Leather binding</option></select></label></div>
+      <div id="modPreview" style="font-size:12px;color:#d6e0d4;min-height:32px">Choose all three components to preview your equipment.</div><button id="modAssemble" type="button" style="padding:9px 14px;background:#477c58;color:white;border:1px solid #8eae8d;border-radius:5px;font-weight:bold">ASSEMBLE TOOL / WEAPON</button>`;
+    document.getElementById("craftingSection").appendChild(assembly);
+    function updateModPreview(){
+      const h=MODULAR_COMPONENTS[document.getElementById("modHead").value],sh=MODULAR_SHAFTS[document.getElementById("modShaft").value],bi=MODULAR_BINDINGS[document.getElementById("modBinding").value],el=document.getElementById("modPreview");
+      if(!h||!sh||!bi){el.textContent="Choose a head, shaft and binding to preview your equipment.";return;}
+      el.textContent=`${h.material} ${h.kind} · Mining tier ${h.tier} · Speed ${(h.speed*sh.speed*bi.speed).toFixed(2)} · Damage ${h.damage} · Durability ${Math.round(h.durability*sh.durability*bi.durability)} · Reach ${sh.reach.toFixed(2)}×`;
+    }
+    for(const id of ["modHead","modShaft","modBinding"])document.getElementById(id).addEventListener("change",updateModPreview);
+    document.getElementById("modAssemble").addEventListener("click",()=>{
+      const h=document.getElementById("modHead").value,sh=document.getElementById("modShaft").value,b=document.getElementById("modBinding").value;
+      if(!MODULAR_COMPONENTS[h]||!MODULAR_SHAFTS[sh]||!MODULAR_BINDINGS[b]){show("Choose all three components.");return;}
+      if([h,sh,b].some(id=>itemCount(id)<1)){show("You do not have all three selected components.");return;}
+      const slots=hotbarSlots.includes(null)?hotbarSlots:bagSlots;if(!slots.includes(null)){show("Make room in your inventory before assembling.");return;}
+      const id=createModularTool(h,sh,b);for(const part of [h,sh,b])setItemCount(part,itemCount(part)-1);setItemCount(id,1);slots[slots.indexOf(null)]=id;show("Assembled "+itemNames[id]+".");updateUI();saveWorld();
+    });
+    const oldRenderRecipes=renderRecipes;
+    renderRecipes=function(){oldRenderRecipes();assembly.classList.toggle("hidden",activeCraftStation!=="toolBench");updateModPreview();};
+    const oldStationAccess=recipeHasStationAccess;
+    recipeHasStationAccess=function(r){
+      const type=recipeStationType(r);if(!type)return true;if(activeCraftStation!==type)return false;
+      const px=player.x+player.w/2,py=player.y+player.h/2;
+      return structures.some(st=>st.type===type&&Math.hypot(st.x+((st.footprintW||1)*TILE)/2-px,(st.cellY??st.y)+((st.footprintH||1)*TILE)/2-py)<145);
+    };
+    // Legacy tools in existing saves become equivalent component-built items.
+    const oldLoadWorld=loadWorld;
+    loadWorld=function(){
+      const ok=oldLoadWorld();if(!ok)return false;
+      customTools=customTools||{};
+      for(const [old,parts] of Object.entries(legacyToolParts)){
+        if(tools[old]||hotbarSlots.includes(old)||bagSlots.includes(old)){
+          let id=[...hotbarSlots,...bagSlots].find(v=>v&&customTools[v]&&customTools[v].head===parts[0]);
+          if(!id)id=createModularTool(...parts);
+          craftedCounts[id]=Math.max(1,craftedCounts[id]||0);
+          hotbarSlots=hotbarSlots.map(v=>v===old?id:v);bagSlots=bagSlots.map(v=>v===old?id:v);
+          if(tools[old]){const free=hotbarSlots.indexOf(null);if(free>=0&&!hotbarSlots.includes(id)&&!bagSlots.includes(id))hotbarSlots[free]=id;}
+          tools[old]=false;
+        }
+      }
+      if(typeof rebuildStructureCellIndex==="function")rebuildStructureCellIndex();
+      return true;
+    };
+    const oldSaveWorld=saveWorld;
+    saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
+    // Workstation footprint helpers: a furnace is one entity occupying four adjacent cells.
+    function workstationCells(st){const w=st.footprintW||(st.type==="furnace"?2:1),h=st.footprintH||(st.type==="furnace"?2:1),c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
+    function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
+    const oldOccupied=placementCellOccupied;
+    placementCellOccupied=function(cell,layer){const w=selectedItem()==="furnace"?2:1,h=selectedItem()==="furnace"?2:1,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>(st.layer||"foreground")===layer&&workstationCovers(st,c+x,r+y)))return true;return oldOccupied(cell,layer);};
+    const oldPlaceSelectedAt=placeSelectedAt;
+    placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem(),ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&id==="furnace"&&structures.length>before){const st=structures[structures.length-1];st.footprintW=2;st.footprintH=2;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
+    const oldPlacementValid=placementValid;
+    placementValid=function(point){if(selectedItem()!=="furnace")return oldPlacementValid(point);const c=worldCell(point);return !placementCellOccupied(c,placementLayer("furnace"))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE)+1)&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE)+1)&&canReach(point);};
+    const oldStructureAt=structureAt;
+    structureAt=function(point){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE);return structures.find(st=>workstationCovers(st,col,row)&&(st.layer||"foreground")==="foreground")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="decoration")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="background")||oldStructureAt(point);};
+    const oldStructureAtCell=structureAtCell;
+    structureAtCell=function(col,row){return structures.find(st=>workstationCovers(st,col,row)&&(st.layer||"foreground")!=="background")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="background")||oldStructureAtCell(col,row);};
+    const oldRebuildIndex=rebuildStructureCellIndex;
+    rebuildStructureCellIndex=function(){oldRebuildIndex();for(const st of structures){if((st.layer||"foreground")==="background")continue;for(const p of workstationCells(st)){const key=p.col+":"+p.row;if(!structureCellIndex.has(key))structureCellIndex.set(key,[]);if(!structureCellIndex.get(key).includes(st))structureCellIndex.get(key).push(st);}}};
+    const oldSolidStructureAtCell=solidStructureAtCell;
+    solidStructureAtCell=function(col,row){if(structures.some(st=>st.type==="furnace"&&workstationCovers(st,col,row)))return true;return oldSolidStructureAtCell(col,row);};
+    const oldDrawShared=drawSharedWorldItem;
+    drawSharedWorldItem=function(st,x,y){
+      if(st.type==="furnace"){ctx.fillStyle="#555d61";ctx.fillRect(x+2,y-64,60,64);ctx.fillStyle="#858d90";ctx.fillRect(x+6,y-60,52,56);ctx.fillStyle="#343b3e";ctx.fillRect(x+16,y-45,32,38);ctx.fillStyle="#e77d32";ctx.fillRect(x+21,y-29,22,19);ctx.fillStyle="#ffd06a";ctx.fillRect(x+27,y-25,10,14);ctx.strokeStyle="#30383b";ctx.lineWidth=3;ctx.strokeRect(x+2,y-64,60,64);return true;}
+      if(st.type==="toolBench"){ctx.fillStyle="#8b5b32";ctx.fillRect(x-2,y-30,36,12);ctx.fillStyle="#5b3924";ctx.fillRect(x+2,y-18,6,18);ctx.fillRect(x+24,y-18,6,18);ctx.fillStyle="#aeb8c4";ctx.fillRect(x+10,y-40,14,8);ctx.fillStyle="#4a5358";ctx.fillRect(x+14,y-45,5,8);return true;}
+      return oldDrawShared(st,x,y);
+    };
+    const oldOpenWorkbenchAt=openWorkbenchAt;
+    openWorkbenchAt=function(point){
+      const hit=structures.find(st=>["toolBench","furnace"].includes(st.type)&&workstationCovers(st,Math.floor(point.x/TILE),Math.floor(point.y/TILE)));
+      if(!hit)return oldOpenWorkbenchAt(point);
+      const px=player.x+player.w/2,py=player.y+player.h/2;
+      if(Math.hypot(hit.x+((hit.footprintW||1)*TILE)/2-px,(hit.cellY??hit.y)+((hit.footprintH||1)*TILE)/2-py)>145){show("Move closer to use this workstation.");return true;}
+      activeCraftStation=hit.type;toggleInventory(true);renderRecipes();show((hit.type==="toolBench"?"Toolsmith's Bench":"Stone Furnace")+": choose a recipe to craft.");return true;
+    };
+    const oldInteractFurniture=interactFurniture;
+    interactFurniture=function(){
+      const px=player.x+player.w/2,py=player.y+player.h/2;
+      const station=structures.filter(st=>["toolBench","furnace"].includes(st.type)).sort((a,b)=>Math.hypot(a.x+((a.footprintW||1)*TILE)/2-px,(a.cellY??a.y)+((a.footprintH||1)*TILE)/2-py)-Math.hypot(b.x+((b.footprintW||1)*TILE)/2-px,(b.cellY??b.y)+((b.footprintH||1)*TILE)/2-py))[0];
+      if(station&&Math.hypot(station.x+((station.footprintW||1)*TILE)/2-px,(station.cellY??station.y)+((station.footprintH||1)*TILE)/2-py)<145)return openWorkbenchAt({x:station.x+16,y:(station.cellY??station.y)+16});
+      return oldInteractFurniture();
+    };
+    const oldStructureDropItem=structureDropItem;
+    structureDropItem=function(st){if(st.type==="toolBench")return "toolBench";if(st.type==="furnace")return "furnace";return oldStructureDropItem(st);};
+    // Ensure the new furniture is always treated as decoration and can be placed from inventory.
+    const oldIsPlaceableItem=isPlaceableItem;
+    isPlaceableItem=function(id){return id==="toolBench"||id==="furnace"||oldIsPlaceableItem(id);};
+    const oldPlacementLayer=placementLayer;
+    placementLayer=function(id){return ["toolBench","furnace"].includes(id)?"decoration":oldPlacementLayer(id);};
+    // Custom tool artwork is used in the hand/action animation too.
+    const oldSharedWorldImage=sharedWorldImage;
+    sharedWorldImage=function(id){if(customTools[id]&&!sharedWorldImageCache[id]){const art=sharedItemSvg[id],svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">${art}</svg>`,img=new Image();img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);sharedWorldImageCache[id]=img;}return oldSharedWorldImage(id);};
+    // Update save availability checks to recognise the newest format.
+    document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV8")||localStorage.getItem("wildernessSaveV7")||localStorage.getItem("wildernessSaveV6")||localStorage.getItem("wildernessSaveV5")||localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";
+
+</script>
 </body>
 </html>
