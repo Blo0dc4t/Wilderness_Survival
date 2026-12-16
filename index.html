@@ -1555,7 +1555,7 @@
         } else if (r < .515) {
           objects.push({ x: x * TILE, y: surface, type: "log", hp: 1 });
         } else if (r < .54) {
-          objects.push({ x: x * TILE, y: surface, type: "ore", hp: 3 });
+          objects.push({ x: x * TILE, y: surface, type: "ore", oreMaterial: rand(x * 23.7) < .68 ? "copper" : "iron", hp: 3 });
         }
 
         // Occasional wandering creatures
@@ -2413,7 +2413,7 @@
         drop("sticks", 3, obj.x + 28, obj.y - 22);
         if (Math.random() < .22) drop("sapling", 1, obj.x + 24, obj.y - 55);
       } else if (type === "rock") drop("stone", 3, obj.x + 18, obj.y - 18);
-      else if (type === "ore") drop("ore", 3, obj.x + 18, obj.y - 18);
+      else if (type === "ore") drop(obj.oreMaterial === "iron" ? "ironOre" : "copperOre", 3, obj.x + 18, obj.y - 18);
       else if (type === "dirt") drop("dirt", 1, obj.x + 16, obj.y + 8);
       else if (type === "stone") drop("stone", 1, obj.x + 16, obj.y + 8);
       else if (type === "berry") drop("berries", 1);
@@ -2821,7 +2821,8 @@
           else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "ladder"].includes(st.type)) st.layer = "decoration";
         });
         enemies = d.enemies || [];
-        groundDrops = (d.groundDrops || []).map(drop => ({ ...drop, item: drop.item === "plankBlock" ? "plank" : drop.item }));
+        groundDrops = (d.groundDrops || []).map(drop => ({ ...drop, item: drop.item === "plankBlock" ? "plank" : drop.item === "ore" ? "copperOre" : drop.item }));
+        objects.forEach(o=>{if(o.type==="ore"&&!o.oreMaterial)o.oreMaterial="copper";});
         terrainBlocks = new Map(d.terrainBlocks || []);
         minedTerrain = new Set(d.minedTerrain || []);
         Object.assign(player, d.player || {});
@@ -4833,15 +4834,15 @@
     const MODULAR_BINDINGS={binding_fiber:{speed:1.04,durability:.85},binding_leather:{speed:1,durability:1.3}};
     let customTools={},nextCustomToolId=1;
     const legacyToolParts={woodAxe:["axeHead_wood","shaft_wood","binding_fiber"],axe:["axeHead_stone","shaft_wood","binding_fiber"],woodPickaxe:["pickHead_wood","shaft_wood","binding_fiber"],pickaxe:["pickHead_stone","shaft_wood","binding_fiber"],woodSword:["blade_wood","shaft_wood","binding_fiber"],stoneSword:["blade_stone","shaft_wood","binding_fiber"]};
-    let getToolStats;
+    let getToolStats,modularAttack;
     const modularItemNames={
-      toolBench:"Toolsmith's bench",furnace:"Stone furnace",hide:"Animal hide",copperIngot:"Copper ingot",ironIngot:"Iron ingot",
+      toolBench:"Toolsmith's bench",furnace:"Stone furnace",hide:"Animal hide",copperOre:"Copper ore",ironOre:"Iron ore",copperIngot:"Copper ingot",ironIngot:"Iron ingot",
       pickHead_wood:"Wooden pickaxe head",pickHead_stone:"Stone pickaxe head",pickHead_copper:"Copper pickaxe head",pickHead_iron:"Iron pickaxe head",
       axeHead_wood:"Wooden axe head",axeHead_stone:"Stone axe head",axeHead_copper:"Copper axe head",axeHead_iron:"Iron axe head",
       blade_wood:"Wooden blade",blade_stone:"Stone blade",blade_copper:"Copper blade",blade_iron:"Iron blade",
       shaft_wood:"Wooden shaft",shaft_hardwood:"Hardwood shaft",binding_fiber:"Fibre binding",binding_leather:"Leather binding"
     };
-    const modularItemIcons={toolBench:"⚒️",furnace:"🔥",hide:"🟫",copperIngot:"🟠",ironIngot:"🔩",
+    const modularItemIcons={toolBench:"⚒️",furnace:"🔥",hide:"🟫",copperOre:"🟠",ironOre:"⚫",copperIngot:"🟠",ironIngot:"🔩",
       pickHead_wood:"⛏️",pickHead_stone:"⛏️",pickHead_copper:"⛏️",pickHead_iron:"⛏️",axeHead_wood:"🪓",axeHead_stone:"🪓",axeHead_copper:"🪓",axeHead_iron:"🪓",
       blade_wood:"🗡️",blade_stone:"🗡️",blade_copper:"🗡️",blade_iron:"🗡️",shaft_wood:"🪵",shaft_hardwood:"🪵",binding_fiber:"🧵",binding_leather:"🟫"};
     Object.assign(itemNames,modularItemNames);Object.assign(itemIcons,modularItemIcons);
@@ -4865,8 +4866,8 @@
       {name:"Hardwood shaft",cost:{wood:4},output:"shaft_hardwood",bench:true},
       {name:"Fibre binding",cost:{fiber:2},output:"binding_fiber",station:"toolBench"},
       {name:"Leather binding",cost:{hide:2},output:"binding_leather",station:"toolBench"},
-      {name:"Smelt copper ingot",cost:{ore:1,wood:1},output:"copperIngot",station:"furnace"},
-      {name:"Smelt iron ingot",cost:{ore:2,wood:1},output:"ironIngot",station:"furnace"}
+      {name:"Smelt copper ingot",cost:{copperOre:1,wood:1},output:"copperIngot",station:"furnace"},
+      {name:"Smelt iron ingot",cost:{ironOre:2,wood:1},output:"ironIngot",station:"furnace"}
     );
     function createModularTool(head,shaft,binding){
       const h=MODULAR_COMPONENTS[head];if(!h)return null;
@@ -4948,18 +4949,18 @@
       try{const saved=JSON.parse(localStorage.getItem("wildernessSaveV8")||"null");if(saved?.customTools){customTools=saved.customTools;nextCustomToolId=saved.nextCustomToolId||1;}}catch(e){}
       const ok=oldLoadWorld();if(!ok)return false;
       customTools=customTools||{};
+      if(inv.ore>0){craftedCounts.copperOre=(craftedCounts.copperOre||0)+inv.ore;inv.ore=0;}
       for(const [savedId,t] of Object.entries(customTools)){
         const generated=createModularTool(t.head,t.shaft,t.binding);if(!generated)continue;
         const art=sharedItemSvg[generated],name=itemNames[generated],icon=itemIcons[generated];
         customTools[savedId]={...customTools[generated],...t};delete customTools[generated];
         sharedItemSvg[savedId]=art;sharedWorldTypes.add(savedId);itemNames[savedId]=name;itemIcons[savedId]=icon;
-        delete sharedItemSvg[generated];delete itemNames[generated];delete itemIcons[generated];
+        delete sharedItemSvg[generated];delete itemNames[generated];delete itemIcons[generated];sharedWorldTypes.delete(generated);delete sharedWorldImageCache[generated];delete sharedWorldImageCache[savedId];
         const n=Number(savedId.split("_").pop());if(Number.isFinite(n))nextCustomToolId=Math.max(nextCustomToolId,n+1);
       }
       for(const [old,parts] of Object.entries(legacyToolParts)){
         if(tools[old]||hotbarSlots.includes(old)||bagSlots.includes(old)){
-          let id=[...hotbarSlots,...bagSlots].find(v=>v&&customTools[v]&&customTools[v].head===parts[0]);
-          if(!id)id=createModularTool(...parts);
+          const id=createModularTool(...parts);
           craftedCounts[id]=Math.max(1,craftedCounts[id]||0);
           hotbarSlots=hotbarSlots.map(v=>v===old?id:v);bagSlots=bagSlots.map(v=>v===old?id:v);
           if(tools[old]){const free=hotbarSlots.indexOf(null);if(free>=0&&!hotbarSlots.includes(id)&&!bagSlots.includes(id))hotbarSlots[free]=id;}
@@ -4972,7 +4973,7 @@
     const oldSaveWorld=saveWorld;
     saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
     const oldNewWorld=newWorld;
-    newWorld=function(){customTools={};nextCustomToolId=1;localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
+    newWorld=function(){customTools={};nextCustomToolId=1;for(const id of Object.keys(sharedItemSvg))if(id.startsWith("modTool_")){delete sharedItemSvg[id];sharedWorldTypes.delete(id);delete sharedWorldImageCache[id];delete itemNames[id];delete itemIcons[id];}localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
     // Workstation footprint helpers: a furnace is one entity occupying four adjacent cells.
     function workstationCells(st){const w=st.footprintW||(st.type==="furnace"?2:1),h=st.footprintH||(st.type==="furnace"?2:1),c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r-h+1+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
     function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
