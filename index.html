@@ -4652,9 +4652,26 @@
       blade_wood:"Wooden blade",blade_stone:"Stone blade",blade_copper:"Copper blade",blade_iron:"Iron blade",
       shaft_wood:"Wooden shaft",shaft_hardwood:"Hardwood shaft",binding_fiber:"Fibre binding",binding_leather:"Leather binding"
     };
-    const modularItemIcons={toolBench:"⚒️",furnace:"🔥",hide:"🟫",copperOre:"🟠",ironOre:"⚫",copperIngot:"🟠",ironIngot:"🔩",
-      pickHead_wood:"⛏️",pickHead_stone:"⛏️",pickHead_copper:"⛏️",pickHead_iron:"⛏️",axeHead_wood:"🪓",axeHead_stone:"🪓",axeHead_copper:"🪓",axeHead_iron:"🪓",
-      blade_wood:"🗡️",blade_stone:"🗡️",blade_copper:"🗡️",blade_iron:"🗡️",shaft_wood:"🪵",shaft_hardwood:"🪵",binding_fiber:"🧵",binding_leather:"🟫"};
+    // Standalone component artwork: consistent silhouettes, material-specific colours.
+    const componentMaterialColors={wood:{main:"#a66b3d",light:"#d6a16a",dark:"#56351f"},stone:{main:"#929da3",light:"#dce3e5",dark:"#465158"},copper:{main:"#c47a43",light:"#f0b477",dark:"#704126"},iron:{main:"#c4cbd0",light:"#f0f3f4",dark:"#59636a"}};
+    function componentIconArt(id){
+      const match=id.match(/^(pickHead|axeHead|blade)_(wood|stone|copper|iron)$/);
+      if(match){
+        const [,shape,material]=match,c=componentMaterialColors[material];
+        if(shape==="pickHead")return `<path d="M5 24Q12 7 30 8Q48 7 59 22Q48 20 39 24Q31 28 24 36Q13 40 5 30Z" fill="${c.main}" stroke="${c.dark}" stroke-width="4" stroke-linejoin="round"/><path d="M9 23Q19 12 31 12" fill="none" stroke="${c.light}" stroke-width="3" stroke-linecap="round"/>`;
+        if(shape==="axeHead")return `<path d="M12 9Q37 3 57 17L43 53 25 39 12 25Z" fill="${c.main}" stroke="${c.dark}" stroke-width="4" stroke-linejoin="round"/><path d="M17 13Q36 9 51 18" fill="none" stroke="${c.light}" stroke-width="3" stroke-linecap="round"/>`;
+        return `<path d="M32 4 53 25 31 57 11 36Z" fill="${c.main}" stroke="${c.dark}" stroke-width="4" stroke-linejoin="round"/><path d="M32 9 47 25 29 49" fill="none" stroke="${c.light}" stroke-width="3" stroke-linecap="round"/>`;
+      }
+      if(id==="shaft_wood")return `<path d="M28 7Q32 4 36 7L39 57Q32 62 25 57Z" fill="#a66b3d" stroke="#56351f" stroke-width="4"/><path d="M29 15 35 13M29 43 36 41" stroke="#d6a16a" stroke-width="3" stroke-linecap="round"/>`;
+      if(id==="shaft_hardwood")return `<path d="M26 7Q32 3 38 7L42 57Q32 62 22 57Z" fill="#704126" stroke="#3f291d" stroke-width="4"/><path d="M27 14 36 11M26 24 38 21M25 45 39 42" stroke="#b98251" stroke-width="3" stroke-linecap="round"/>`;
+      return null;
+    }
+    for(const id of [...Object.keys(MODULAR_COMPONENTS),...Object.keys(MODULAR_SHAFTS)]){
+      const art=componentIconArt(id);if(art)sharedItemSvg[id]=art;
+    }
+    // The inventory and world use the same bench illustration.
+    sharedItemSvg.toolBench=sharedItemSvg.bench;
+    const modularItemIcons={furnace:"🔥",hide:"🟫",copperOre:"🟠",ironOre:"⚫",copperIngot:"🟠",ironIngot:"🔩",binding_fiber:"🧵",binding_leather:"🟫"};
     Object.assign(itemNames,modularItemNames);Object.assign(itemIcons,modularItemIcons);
     recipes.unshift(
       {name:"Toolsmith's bench",cost:{wood:6,sticks:3,fiber:2},structure:"toolBench"},
