@@ -1100,12 +1100,6 @@
     let activeCraftStation = null;
 
     const recipes = [
-      { name: "Wooden axe", cost: { wood: 3, sticks: 2 }, tool: "woodAxe" },
-      { name: "Wooden pickaxe", cost: { wood: 3, sticks: 3 }, tool: "woodPickaxe" },
-      { name: "Stone axe", cost: { wood: 3, stone: 2 }, tool: "axe" },
-      { name: "Stone pickaxe", cost: { wood: 3, stone: 3 }, tool: "pickaxe" },
-      { name: "Wooden sword", cost: { sticks: 4 }, tool: "woodSword" },
-      { name: "Stone sword", cost: { stone: 5, sticks: 2 }, tool: "stoneSword", station: "stoneBench" },
       { name: "Grappling hook", cost: { sticks: 4, fiber: 5, ore: 2 }, output: "grapplingHook" },
       { name: "Campfire", cost: { wood: 3, stone: 2, sticks: 1 }, structure: "fire" },
       { name: "Torch", cost: { wood: 1, sticks: 2 }, structure: "torch" },
@@ -2182,47 +2176,19 @@
       return ["fire","torch","wall","supportWall","floor","plankFloor","stoneBrickFloor","door","trapdoor","ladder","bed","chest","largeChest","reinforcedChest","bench","stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickTriangle","stoneBrickRoof","chair","table","plant","woodBlock","plank","wood","dirt","stone","triangle"].includes(id);
     }
 
-    function selectedTool() {
-      const id = selectedItem();
-      if (["woodAxe", "axe", "woodPickaxe", "pickaxe"].includes(id)) return id;
-      return null;
-    }
+    function selectedTool(){const id=selectedItem();return typeof getToolStats==="function"&&getToolStats(id)?id:null;}
 
-    function requiredToolFor(type) {
-      if (type === "treeTrunk" || type === "tree" || type === "treeLeaf" || type === "dirt") return [];
-      if (type === "stone" || type === "stoneBrickBlock") return ["woodPickaxe", "pickaxe"];
-      if (type === "rock") return ["woodPickaxe", "pickaxe"];
-      if (type === "ore") return ["pickaxe"];
-      if (["stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickFloor","stoneBrickRoof","stoneBrickTriangle"].includes(type)) return ["woodPickaxe", "pickaxe"];
-      if (["wall", "supportWall", "door", "floor", "plankFloor", "bench", "chair", "table", "plant", "bed", "chest", "largeChest", "reinforcedChest", "fire", "woodBlock", "plank", "triangle"].includes(type)) return ["woodAxe", "axe"];
+    function requiredToolFor(type){
+      if(["tree","treeTrunk","treeLeaf"].includes(type))return ["axe"];
+      if(["stone","stoneBrickBlock","rock","stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickFloor","stoneBrickRoof","stoneBrickTriangle"].includes(type))return ["pickaxe"];
+      if(type==="ore")return ["pickaxe"];
+      if(["wall","supportWall","door","floor","plankFloor","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","woodBlock","plank","triangle"].includes(type))return ["axe"];
       return [];
     }
 
-    function toolIsCorrect(type) {
-      const required = requiredToolFor(type);
-      return required.length === 0 || required.includes(selectedTool());
-    }
+    function toolIsCorrect(type){const required=requiredToolFor(type),stats=typeof getToolStats==="function"?getToolStats(selectedTool()):null;if(!required.length)return true;if(!stats)return false;return stats.kind===required[0]&&stats.tier>=(type==="ore"?2:1);}
 
-    function digInterval(o) {
-      const tool = selectedTool();
-      if (o?.type === "treeTrunk" || o?.type === "tree") {
-        if (tool === "axe") return .55;
-        if (tool === "woodAxe") return .85;
-        return 3.0;
-      }
-      if (o?.type === "treeLeaf") return tool === "axe" ? .45 : tool === "woodAxe" ? .7 : 2.0;
-      if (o?.type === "dirt") return tool === "pickaxe" ? .65 : tool === "woodPickaxe" ? 1.0 : 3.8;
-      if (o?.type === "stone") return tool === "pickaxe" ? .85 : 1.15;
-      if (o?.type === "rock") {
-        if (tool === "pickaxe") return .8;
-        if (tool === "woodPickaxe") return 1.1;
-        return 1.2;
-      }
-      if (o?.type === "ore") return tool === "pickaxe" ? .9 : 1.2;
-      if (tool === "axe" || tool === "pickaxe") return .8;
-      if (tool === "woodAxe" || tool === "woodPickaxe") return 1.0;
-      return .9;
-    }
+    function digInterval(o){const stats=typeof getToolStats==="function"?getToolStats(selectedTool()):null,base={treeTrunk:.8,tree:.8,treeLeaf:.55,dirt:1.1,stone:1.25,rock:1.3,ore:1.45}[o?.type]||1;if(!stats)return base*3.2;const kind=["tree","treeTrunk","treeLeaf"].includes(o?.type)?"axe":"pickaxe";return base/(stats.speed*(stats.kind===kind?1:.48));}
 
     function worldCell(point) {
       return {
@@ -2665,16 +2631,7 @@
       return true;
     }
 
-    function attack(targetPoint=null) {
-      if(attackCooldown>0)return false;
-      attackCooldown=.48;
-      const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=targetPoint||{x:cx+player.facing*90,y:cy},angle=Math.atan2(aim.y-cy,aim.x-cx);
-      addPlayerActionEffect("attack",aim);
-      const hits=enemies.map(e=>{const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,aa=Math.atan2(dy,dx);return {e,d:Math.hypot(dx,dy),delta:Math.atan2(Math.sin(aa-angle),Math.cos(aa-angle))};}).filter(v=>v.d<=92&&Math.abs(v.delta)<=Math.PI*.62).sort((x,y)=>x.d-y.d).slice(0,3);
-      if(!hits.length)show("You swing at empty air.");
-      for(const h of hits){const e=h.e,weapon=selectedItem(),damage=weapon==="stoneSword"?42:weapon==="woodSword"?28:weapon==="axe"?20:weapon==="woodAxe"?13:weapon==="pickaxe"?8:weapon==="woodPickaxe"?5:2;e.hp-=damage;e.hitFlash=.18;e.lastHitAt=performance.now();e.knockbackX=(e.knockbackX||0)+Math.cos(angle)*240;e.vy=Math.min(e.vy||0,-105);if(e.hp<=0){spawnAnimalDeathFragments(e);enemies.splice(enemies.indexOf(e),1);inv.food+=e.type==="deer"?3:1;if(e.type==="wolf")inv.berries++;prioritizePickupSlot("food");if(e.type==="wolf")prioritizePickupSlot("berries");show(e.type==="wolf"?"Wolf defeated. You recovered supplies.":`You hunted a ${e.type||"creature"} and collected food.`);}else show(e.type==="wolf"?"You hit the wolf!":"You hit the animal!");}
-      updateUI();return true;
-    }
+    function attack(targetPoint=null){return modularAttack(targetPoint);}
 
     function structureAtCell(col, row) {
       return structures.find(s => Math.round(s.x / TILE) === col && Math.round(s.cellY / TILE) === row && (s.layer || "foreground") !== "background") ||
@@ -4876,6 +4833,7 @@
     const MODULAR_BINDINGS={binding_fiber:{speed:1.04,durability:.85},binding_leather:{speed:1,durability:1.3}};
     let customTools={},nextCustomToolId=1;
     const legacyToolParts={woodAxe:["axeHead_wood","shaft_wood","binding_fiber"],axe:["axeHead_stone","shaft_wood","binding_fiber"],woodPickaxe:["pickHead_wood","shaft_wood","binding_fiber"],pickaxe:["pickHead_stone","shaft_wood","binding_fiber"],woodSword:["blade_wood","shaft_wood","binding_fiber"],stoneSword:["blade_stone","shaft_wood","binding_fiber"]};
+    let getToolStats;
     const modularItemNames={
       toolBench:"Toolsmith's bench",furnace:"Stone furnace",hide:"Animal hide",copperIngot:"Copper ingot",ironIngot:"Iron ingot",
       pickHead_wood:"Wooden pickaxe head",pickHead_stone:"Stone pickaxe head",pickHead_copper:"Copper pickaxe head",pickHead_iron:"Iron pickaxe head",
@@ -4888,8 +4846,6 @@
       blade_wood:"🗡️",blade_stone:"🗡️",blade_copper:"🗡️",blade_iron:"🗡️",shaft_wood:"🪵",shaft_hardwood:"🪵",binding_fiber:"🧵",binding_leather:"🟫"};
     Object.assign(itemNames,modularItemNames);Object.assign(itemIcons,modularItemIcons);
     for(const id of ["woodAxe","woodPickaxe","axe","pickaxe","woodSword","stoneSword"])if(tools[id])tools[id]=false;
-    for(const r of recipes){} // Keep the recipe collection as the single source of crafting entries.
-    for(let i=recipes.length-1;i>=0;i--)if(recipes[i].tool&&legacyToolParts[recipes[i].tool])recipes.splice(i,1);
     recipes.unshift(
       {name:"Toolsmith's bench",cost:{plank:4,stone:3},structure:"toolBench",bench:true},
       {name:"Stone furnace",cost:{stone:12,wood:4},structure:"furnace"},
@@ -4933,18 +4889,7 @@
     }
     const oldItemIconMarkup=itemIconMarkup;
     itemIconMarkup=function(id){return modularItemIcon(id)||oldItemIconMarkup(id);};
-    const oldGetToolStats=typeof getToolStats==="function"?getToolStats:null;
-    getToolStats=function(id){return modularToolStats(id)||oldGetToolStats?.(id)||null;};
-    selectedTool=function(){const id=selectedItem();return getToolStats(id)?id:null;};
-    requiredToolFor=function(type){
-      if(["tree","treeTrunk","treeLeaf"].includes(type))return ["axe"];
-      if(["stone","stoneBrickBlock","rock","stoneBench","stoneBrickWall","stoneBrickSupportWall","stoneBrickFloor","stoneBrickRoof","stoneBrickTriangle"].includes(type))return ["pickaxe"];
-      if(type==="ore")return ["pickaxe"];
-      if(["wall","supportWall","door","floor","plankFloor","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","woodBlock","plank","triangle"].includes(type))return ["axe"];
-      return [];
-    };
-    toolIsCorrect=function(type){const req=requiredToolFor(type),stats=getToolStats(selectedTool());if(!req.length)return true;if(!stats)return false;const tier=type==="ore"?2:1;return stats.kind===req[0]&&stats.tier>=tier;};
-    digInterval=function(o){const stats=getToolStats(selectedTool()),base={treeTrunk:.8,tree:.8,treeLeaf:.55,dirt:1.1,stone:1.25,rock:1.3,ore:1.45}[o?.type]||1;if(!stats)return base*3.2;const kind=["tree","treeTrunk","treeLeaf"].includes(o?.type)?"axe":"pickaxe";return base/(stats.speed*(stats.kind===kind?1:.48));};
+    getToolStats=function(id){return modularToolStats(id);};
     function wearModularTool(amount=1){
       const id=selectedItem(),t=customTools[id];if(!t)return;
       t.durability=Math.max(0,t.durability-amount);
@@ -4953,7 +4898,7 @@
     }
     const oldDigTarget=digTarget;
     digTarget=function(target){const id=selectedItem(),before=customTools[id]?.durability,result=oldDigTarget(target);if(result){structureCellIndex=null;if(before!==undefined&&customTools[id])wearModularTool(1);}return result;};
-    attack=function(targetPoint=null){
+    modularAttack=function(targetPoint=null){
       if(attackCooldown>0)return false;attackCooldown=.48;
       const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=targetPoint||{x:cx+player.facing*90,y:cy},angle=Math.atan2(aim.y-cy,aim.x-cx);
       addPlayerActionEffect("attack",aim);
@@ -4989,6 +4934,8 @@
     });
     const oldRenderRecipes=renderRecipes;
     renderRecipes=function(){oldRenderRecipes();assembly.classList.toggle("hidden",activeCraftStation!=="toolBench");updateModPreview();};
+    const oldToggleInventory=toggleInventory;
+    toggleInventory=function(force){oldToggleInventory(force);renderRecipes();};
     const oldStationAccess=recipeHasStationAccess;
     recipeHasStationAccess=function(r){
       const type=recipeStationType(r);if(!type)return true;if(activeCraftStation!==type)return false;
@@ -5024,13 +4971,15 @@
     };
     const oldSaveWorld=saveWorld;
     saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
+    const oldNewWorld=newWorld;
+    newWorld=function(){customTools={};nextCustomToolId=1;localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
     // Workstation footprint helpers: a furnace is one entity occupying four adjacent cells.
     function workstationCells(st){const w=st.footprintW||(st.type==="furnace"?2:1),h=st.footprintH||(st.type==="furnace"?2:1),c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r-h+1+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
     function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
     const oldOccupied=placementCellOccupied;
-    placementCellOccupied=function(cell,layer){const w=selectedItem()==="furnace"?2:1,h=selectedItem()==="furnace"?2:1,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>(st.layer||"foreground")===layer&&workstationCovers(st,c+x,r-h+1+y)))return true;return oldOccupied(cell,layer);};
+    placementCellOccupied=function(cell,layer){const w=selectedItem()==="furnace"?2:1,h=selectedItem()==="furnace"?2:1,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>{const existing=st.layer||"foreground";return workstationCovers(st,c+x,r-h+1+y)&&(existing===layer||(layer==="foreground"&&existing==="decoration"));}))return true;return oldOccupied(cell,layer);};
     const oldPlaceSelectedAt=placeSelectedAt;
-    placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem(),ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&id==="furnace"&&structures.length>before){const st=structures[structures.length-1];st.footprintW=2;st.footprintH=2;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
+    placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem();if(id==="furnace"){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE);if(!canReach(point)||placementCellOccupied(c,"decoration")||solidWorldCell(col,row)||solidWorldCell(col+1,row)||solidWorldCell(col,row-1)||solidWorldCell(col+1,row-1)){if(!deferRefresh)show("The entire furnace footprint must be clear.");return false;}}const ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&id==="furnace"&&structures.length>before){const st=structures[structures.length-1];st.footprintW=2;st.footprintH=2;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
     const oldPlacementValid=placementValid;
     placementValid=function(point){if(selectedItem()!=="furnace")return oldPlacementValid(point);const c=worldCell(point);return !placementCellOccupied(c,placementLayer("furnace"))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE)-1)&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE)-1)&&canReach(point);};
     const oldStructureAt=structureAt;
