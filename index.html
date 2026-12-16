@@ -1061,7 +1061,8 @@
     };
 
     let tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false, woodSword: false, stoneSword: false };
-    let equippedClothing = { head: null, torso: null, legs: null, feet: null };
+    let equippedClothing = { head: null, torso: null, legs: null, feet: null, accessory: null };
+    let grapplingHook = null;
     let keys = {};
     let jumpQueued = false, jumpBuffer = 0, coyoteTime = 0;
     let trapdoorDropTimer = 0;
@@ -1105,6 +1106,7 @@
       { name: "Stone pickaxe", cost: { wood: 3, stone: 3 }, tool: "pickaxe" },
       { name: "Wooden sword", cost: { sticks: 4 }, tool: "woodSword" },
       { name: "Stone sword", cost: { stone: 5, sticks: 2 }, tool: "stoneSword", station: "stoneBench" },
+      { name: "Grappling hook", cost: { sticks: 4, fiber: 5, ore: 2 }, output: "grapplingHook" },
       { name: "Campfire", cost: { wood: 3, stone: 2, sticks: 1 }, structure: "fire" },
       { name: "Torch", cost: { wood: 1, sticks: 2 }, structure: "torch" },
       { name: "Rough wood wall", cost: { wood: 1 }, structure: "wall", layer: "background" },
@@ -1159,7 +1161,7 @@
       chair: "Wooden chair", table: "Wooden table", plant: "Wooden plant pot",
       smallPack: "Small rucksack", mediumPack: "Medium rucksack",
       largePack: "Large rucksack", triangle: "Wooden triangular block", woodSword: "Wooden sword", stoneSword: "Stone sword",
-      clothCap: "Cloth cap", clothTunic: "Cloth tunic", clothTrousers: "Cloth trousers", clothBoots: "Cloth boots"
+      clothCap: "Cloth cap", clothTunic: "Cloth tunic", clothTrousers: "Cloth trousers", clothBoots: "Cloth boots", grapplingHook: "Grappling hook"
     };
     const itemIcons = {
       wood: "🪵", stone: "🪨", sticks: "🥢", sapling: "🌱", dirt: "🟫", fiber: "🌿",
@@ -1172,7 +1174,7 @@
       chair: "🪑", table: "🪑", plant: "🪴",
       plank: "🪵", woodBlock: "🪵", smallPack: "🎒", mediumPack: "🎒",
       largePack: "🎒", triangle: "◢", woodSword: "🗡️", stoneSword: "⚔️",
-      clothCap: "🧢", clothTunic: "👕", clothTrousers: "👖", clothBoots: "🥾"
+      clothCap: "🧢", clothTunic: "👕", clothTrousers: "👖", clothBoots: "🥾", grapplingHook: "🪝"
     };
 
     function surfaceAt(x) {
@@ -1250,11 +1252,12 @@
       return false;
     }
     function triangleSurfaceAt(st,worldX){const lx=Math.max(0,Math.min(TILE,worldX-st.x)),r=((st.rotation||0)%4+4)%4;return st.cellY+((r===0||r===2)?TILE-lx:lx);}
-    function actorOverlapsSolid(x,y,w,h){
+    function actorOverlapsSolid(x,y,w,h,blockOpenDoors=false){
       // Sample the actor footprint against opaque block pixels, including rotated triangle masks.
       for(let sy=y+1;sy<y+h-1;sy+=2)for(let sx=x+1;sx<x+w-1;sx+=2){
         const col=Math.floor(sx/TILE),row=Math.floor(sy/TILE);
-        if(solidWorldCell(col,row)&&!triangleSolidAt(sx,sy)){
+        const doorBarrier = blockOpenDoors && (structureCellIndex.get(col + ":" + row) || []).some(st => st.type === "door" && st.x === col*TILE && (st.cellY === row*TILE || st.cellY === (row+1)*TILE));
+        if(doorBarrier || (solidWorldCell(col,row)&&!triangleSolidAt(sx,sy))){
           const candidates = structureCellIndex.get(col + ":" + row) || [];
           const platform = candidates.some(st => st.x === col * TILE && st.cellY === row * TILE && ["floor","plankFloor","stoneBrickFloor","trapdoor","ladder"].includes(st.type));
           if(!platform)return true;
@@ -1331,8 +1334,9 @@
         const nx = Math.max(0, Math.min(WORLD_WIDTH - e.w, e.x + stepX));
 
         // If a solid block is in the way, jump over it.
-        if (actorOverlapsSolid(nx, e.y, e.w, e.h)) {
-          if (e.ground) {
+        if (actorOverlapsSolid(nx, e.y, e.w, e.h, true)) {
+          const doorAhead = (structureCellIndex.get(Math.floor((nx + (stepX > 0 ? e.w : 0)) / TILE) + ":" + Math.floor((e.y + e.h/2) / TILE)) || []).some(st => st.type === "door");
+          if (e.ground && !doorAhead) {
             e.vy = -jumpPower;
             e.ground = false;
           }
@@ -1366,7 +1370,7 @@
           e.ground = false;
         }
 
-        if (!actorOverlapsSolid(e.x, nextY, e.w, e.h)) {
+        if (!actorOverlapsSolid(e.x, nextY, e.w, e.h, true)) {
           e.y = nextY;
         } else {
           e.vy = 0;
@@ -1390,7 +1394,7 @@
           for (const sign of (offset === 0 ? [1] : [-1, 1])) {
             const x = Math.max(0, Math.min(WORLD_WIDTH - e.w, e.x + offset * sign));
             const top = wildlifeSupportAt(x, e.w, e.y + e.h);
-            if (top !== null && !actorOverlapsSolid(x, top - e.h, e.w, e.h)) {
+            if (top !== null && !actorOverlapsSolid(x, top - e.h, e.w, e.h, true)) {
               found = { x, y: top - e.h };
               break;
             }
@@ -1411,7 +1415,7 @@
       const top = wildlifeSupportAt(centered, dims.w, terrain[Math.max(0, Math.min(WORLD_TILES - 1, Math.floor((centered + dims.w / 2) / TILE)))] * TILE);
       if (top === null) return null;
       const animal = { type, x:centered, y:top-dims.h, ...dims, maxHp:dims.hp, vx:0, vy:0, ground:true, attack:0, dir:Math.random()>.5?1:-1, anim:0 };
-      return actorOverlapsSolid(animal.x, animal.y, animal.w, animal.h) ? null : animal;
+      return actorOverlapsSolid(animal.x, animal.y, animal.w, animal.h, true) ? null : animal;
     }
 
     function ensureWildlifePopulation() {
@@ -1539,7 +1543,7 @@
         let r = rand(x * 3.71);
         let surface = height * TILE;
 
-        if (r < .15) {
+        if (r < .15 && !objects.some(o => o.type === "tree" && Math.abs(Math.round(o.x / TILE) - x) < 8)) {
           const treeId = "tree-" + x;
           const treeKey = x + height * 31;
           const tree = { x: x * TILE, y: surface, type: "tree", hp: 4, treeId };
@@ -1695,8 +1699,8 @@
       return r.tool || r.structure || r.output || (r.food ? "food" : null);
     }
 
-    const clothingSlots = { clothCap: "head", clothTunic: "torso", clothTrousers: "legs", clothBoots: "feet" };
-    const clothingLabels = { head: "Head", torso: "Torso", legs: "Legs", feet: "Feet" };
+    const clothingSlots = { clothCap: "head", clothTunic: "torso", clothTrousers: "legs", clothBoots: "feet", grapplingHook: "accessory" };
+    const clothingLabels = { head: "Head", torso: "Torso", legs: "Legs", feet: "Feet", accessory: "Accessory" };
     function renderEquipment() {
       const el = document.getElementById("equipmentSlots");
       if (!el) return;
@@ -2878,7 +2882,8 @@
         hotbarSlots = Array.isArray(d.hotbarSlots) ? d.hotbarSlots.slice(0, 8).map(id => id === "plankBlock" ? "plank" : id) : Array(8).fill(null);
         while (hotbarSlots.length < 8) hotbarSlots.push(null);
         activeHotbar = Number.isInteger(d.activeHotbar) ? d.activeHotbar : 0;
-        equippedClothing = { head: null, torso: null, legs: null, feet: null, ...(d.equippedClothing || {}) };
+        equippedClothing = { head: null, torso: null, legs: null, feet: null, accessory: null, ...(d.equippedClothing || {}) };
+        grapplingHook = null;
         worldSettings = { weightLimits: true, structuralCollapse: true, automaticFelling: true, ...(d.worldSettings || {}) };
         pendingWorldSettings = { ...worldSettings };
         repairWildlifePositions();
@@ -2928,6 +2933,45 @@
       }
       updateUI();
       saveWorld();
+    }
+
+    function fireGrapplingHook() {
+      if (equippedClothing.accessory !== "grapplingHook") return false;
+      if (grapplingHook) { grapplingHook = null; show("Grappling hook retracted."); return true; }
+      const sx=player.x+player.w/2,sy=player.y+player.h*.42;
+      let dx=mouseWorld.x-sx,dy=mouseWorld.y-sy;
+      if(!mouseLastMoved||Math.hypot(dx,dy)<12){dx=player.facing||1;dy=0;}
+      const len=Math.hypot(dx,dy)||1;
+      grapplingHook={x:sx,y:sy,vx:dx/len*620,vy:dy/len*620,phase:"out",range:520,travelled:0};
+      player.facing=dx>=0?1:-1;return true;
+    }
+    function updateGrapplingHook(dt) {
+      const h=grapplingHook;if(!h)return;
+      const sx=player.x+player.w/2,sy=player.y+player.h*.42;
+      if(h.phase==="out"){
+        const distance=Math.hypot(h.vx,h.vy)*dt,count=Math.max(1,Math.ceil(distance/10));
+        for(let i=0;i<count;i++){
+          const nx=h.x+h.vx*dt/count,ny=h.y+h.vy*dt/count;
+          const mob=enemies.find(e=>nx>=e.x-5&&nx<=e.x+e.w+5&&ny>=e.y-5&&ny<=e.y+e.h+5);
+          if(mob){
+            const a=Math.atan2(h.vy,h.vx);mob.hp-=14;mob.hitFlash=.2;mob.lastHitAt=performance.now();mob.knockbackX=(mob.knockbackX||0)+Math.cos(a)*310;mob.vy=Math.min(mob.vy||0,-145);
+            if(mob.hp<=0){spawnAnimalDeathFragments(mob);enemies.splice(enemies.indexOf(mob),1);inv.food+=mob.type==="deer"?3:1;if(mob.type==="wolf")inv.berries++;prioritizePickupSlot("food");}
+            h.phase="retract";show("The hook struck a creature!");break;
+          }
+          if(solidWorldAt(nx,ny)||triangleSolidAt(nx,ny)){h.x=nx;h.y=ny;h.phase="attached";break;}
+          h.x=nx;h.y=ny;h.travelled+=distance/count;if(h.travelled>=h.range){h.phase="retract";break;}
+        }
+      }else if(h.phase==="attached"){
+        const dx=h.x-sx,dy=h.y-sy,dist=Math.hypot(dx,dy);
+        if(dist<30){grapplingHook=null;return;}
+        const speed=Math.min(420,Math.max(190,dist*1.35)),nx=player.x+dx/dist*speed*dt,ny=player.y+dy/dist*speed*dt;
+        if(!actorOverlapsSolid(nx,player.y,player.w,player.h))player.x=nx;
+        else if(!actorOverlapsSolid(player.x,ny,player.w,player.h))player.y=ny;
+        else h.phase="retract";
+      }else{
+        const dx=sx-h.x,dy=sy-h.y,dist=Math.hypot(dx,dy),step=760*dt;
+        if(dist<=step+8){grapplingHook=null;return;}h.x+=dx/dist*step;h.y+=dy/dist*step;
+      }
     }
 
     function update(dt) {
@@ -3174,6 +3218,8 @@
           player.ground = true;
         }
       }
+
+      updateGrapplingHook(dt);
 
       // Survival
       time += dt * 4;
@@ -4250,9 +4296,11 @@
           else { ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(itemIcons[fx.tool] || "📦", 16, -5); }
         } else if (fx.tool === "axe" || fx.tool === "woodAxe") {
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(13, 0); ctx.stroke();
+          ctx.save(); ctx.scale(1, -1);
           ctx.fillStyle = fx.tool === "axe" ? "#aeb8c4" : "#a66b3d";
           ctx.strokeStyle = fx.tool === "axe" ? "#3f4549" : "#56351f"; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.moveTo(7, -3); ctx.lineTo(12, -11); ctx.lineTo(18, -9); ctx.lineTo(14, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
         } else if (fx.tool === "pickaxe" || fx.tool === "woodPickaxe") {
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, 0); ctx.stroke();
           ctx.strokeStyle = fx.tool === "pickaxe" ? "#aeb8c4" : "#a66b3d"; ctx.lineWidth = 4;
@@ -4271,6 +4319,8 @@
         }
         ctx.restore(); ctx.restore();
       }
+
+      if(grapplingHook){const hx=grapplingHook.x-camera.x,hy=grapplingHook.y-camera.y,px=player.x+player.w/2-camera.x,py=player.y+player.h*.42-camera.y;ctx.save();ctx.strokeStyle="#b9b8a8";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(hx,hy);ctx.stroke();ctx.fillStyle="#d4d0b8";ctx.beginPath();ctx.arc(hx,hy,5,0,Math.PI*2);ctx.fill();ctx.restore();}
 
       // Night lighting
       if (nightFactor() > 0.01) {
@@ -4752,7 +4802,8 @@
         housingOverlay = !housingOverlay;
         show(`House boundary overlay ${housingOverlay ? "on" : "off"}.`);
       }
-      if ((e.key === "e" || e.key === "E") && !building && !isPlaceableItem(selectedItem())) interactFurniture();
+      if ((e.key === "e" || e.key === "E") && equippedClothing.accessory === "grapplingHook") { if (!building) fireGrapplingHook(); }
+      else if ((e.key === "e" || e.key === "E") && !building && !isPlaceableItem(selectedItem())) interactFurniture();
       if (e.key === "r" || e.key === "R") {
         if (selectedItem() === "triangle" || selectedItem() === "stoneBrickTriangle") {
           selectedBlockRotation = (selectedBlockRotation + 1) % 4;
