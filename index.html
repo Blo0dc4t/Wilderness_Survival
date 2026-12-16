@@ -2959,16 +2959,26 @@
             if(mob.hp<=0){spawnAnimalDeathFragments(mob);enemies.splice(enemies.indexOf(mob),1);inv.food+=mob.type==="deer"?3:1;if(mob.type==="wolf")inv.berries++;prioritizePickupSlot("food");}
             h.phase="retract";show("The hook struck a creature!");break;
           }
+          // Tree trunks and each individual foliage tile are solid grapple anchors too.
+          const worldObject = objectAt({x:nx,y:ny});
+          if(worldObject && (worldObject.type==="tree" || worldObject.type==="treeLeaf")){
+            h.x=nx;h.y=ny;h.phase="attached";break;
+          }
           if(solidWorldAt(nx,ny)||triangleSolidAt(nx,ny)){h.x=nx;h.y=ny;h.phase="attached";break;}
           h.x=nx;h.y=ny;h.travelled+=distance/count;if(h.travelled>=h.range){h.phase="retract";break;}
         }
       }else if(h.phase==="attached"){
         const dx=h.x-sx,dy=h.y-sy,dist=Math.hypot(dx,dy);
-        if(dist<30){grapplingHook=null;return;}
-        const speed=Math.min(420,Math.max(190,dist*1.35)),nx=player.x+dx/dist*speed*dt,ny=player.y+dy/dist*speed*dt;
-        if(!actorOverlapsSolid(nx,player.y,player.w,player.h))player.x=nx;
-        else if(!actorOverlapsSolid(player.x,ny,player.w,player.h))player.y=ny;
-        else h.phase="retract";
+        if(dist<28){grapplingHook=null;return;}
+        // Pull directly along the rope vector at a much higher, constant speed.
+        const pullSpeed=1120,step=Math.min(dist-28,pullSpeed*dt),steps=Math.max(1,Math.ceil(step/6));
+        let blocked=false;
+        for(let i=0;i<steps;i++){
+          const nx=player.x+(dx/dist)*(step/steps),ny=player.y+(dy/dist)*(step/steps);
+          if(actorOverlapsSolid(nx,ny,player.w,player.h)){blocked=true;break;}
+          player.x=nx;player.y=ny;
+        }
+        if(blocked)h.phase="retract";
       }else{
         const dx=sx-h.x,dy=sy-h.y,dist=Math.hypot(dx,dy),step=760*dt;
         if(dist<=step+8){grapplingHook=null;return;}h.x+=dx/dist*step;h.y+=dy/dist*step;
