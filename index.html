@@ -1060,7 +1060,7 @@
       ore: 0, food: 0, meal: 0
     };
 
-    let tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false, woodSword: false, stoneSword: false };
+    let tools = {}; // Read only when migrating pre-modular saves.
     let equippedClothing = { head: null, torso: null, legs: null, feet: null, accessory: null };
     let grapplingHook = null;
     let keys = {};
@@ -1629,7 +1629,7 @@
       seed = Math.floor(Math.random() * 999999);
       player = { x: 100, y: 200, w: 23, h: 55, vx: 0, vy: 0, ground: false, health: 100, hunger: 100, stamina: 100, facing: 1 };
       inv = { wood: 0, stone: 0, sticks: 0, sapling: 0, dirt: 0, fiber: 0, berries: 3, flowers: 0, ore: 0, food: 0, meal: 0 };
-      tools = { woodAxe: false, woodPickaxe: false, axe: false, pickaxe: false };
+      tools = {};
       day = 1;
       time = 480;
       craftedCounts = {};
@@ -4731,7 +4731,6 @@
       pickHead_wood:"⛏️",pickHead_stone:"⛏️",pickHead_copper:"⛏️",pickHead_iron:"⛏️",axeHead_wood:"🪓",axeHead_stone:"🪓",axeHead_copper:"🪓",axeHead_iron:"🪓",
       blade_wood:"🗡️",blade_stone:"🗡️",blade_copper:"🗡️",blade_iron:"🗡️",shaft_wood:"🪵",shaft_hardwood:"🪵",binding_fiber:"🧵",binding_leather:"🟫"};
     Object.assign(itemNames,modularItemNames);Object.assign(itemIcons,modularItemIcons);
-    for(const id of ["woodAxe","woodPickaxe","axe","pickaxe","woodSword","stoneSword"])if(tools[id])tools[id]=false;
     recipes.unshift(
       {name:"Toolsmith's bench",cost:{plank:4,stone:3},structure:"toolBench",bench:true},
       {name:"Stone furnace",cost:{stone:12,wood:4},structure:"furnace"},
@@ -4824,7 +4823,6 @@
     showItemTooltip=function(id,x=null,y=null,sticky=false){oldShowItemTooltip(id,x,y,sticky);if(id&&customTools[id]){const st=modularToolStats(id),el=document.getElementById("itemTooltip");if(el)el.textContent=`${itemNames[id]} · Tier ${st.tier} · ${st.durability} durability · ${st.damage} damage`;}};
     const oldToggleInventory=toggleInventory;
     toggleInventory=function(force){oldToggleInventory(force);renderRecipes();};
-    const oldStationAccess=recipeHasStationAccess;
     recipeHasStationAccess=function(r){
       const type=recipeStationType(r);if(!type)return true;if(activeCraftStation!==type)return false;
       const px=player.x+player.w/2,py=player.y+player.h/2;
@@ -4834,7 +4832,7 @@
     const oldLoadWorld=loadWorld;
     loadWorld=function(){
       try{const saved=JSON.parse(localStorage.getItem("wildernessSaveV8")||"null");if(saved?.customTools){customTools=saved.customTools;nextCustomToolId=saved.nextCustomToolId||1;}else{customTools={};nextCustomToolId=1;}}catch(e){}
-      tools={woodAxe:false,woodPickaxe:false,axe:false,pickaxe:false,woodSword:false,stoneSword:false};
+      tools={};
       const ok=oldLoadWorld();if(!ok)return false;
       customTools=customTools||{};
       if(inv.ore>0){craftedCounts.copperOre=(craftedCounts.copperOre||0)+inv.ore;inv.ore=0;}
@@ -4863,15 +4861,17 @@
     saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;delete d.tools;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
     const oldNewWorld=newWorld;
     newWorld=function(){customTools={};nextCustomToolId=1;for(const id of Object.keys(sharedItemSvg))if(id.startsWith("modTool_")){delete sharedItemSvg[id];sharedWorldTypes.delete(id);delete sharedWorldImageCache[id];delete itemNames[id];delete itemIcons[id];}localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
-    // Workstation footprint helpers: a furnace is one entity occupying four adjacent cells.
-    function workstationCells(st){const w=st.footprintW||(st.type==="furnace"?2:1),h=st.footprintH||(st.type==="furnace"?2:1),c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r-h+1+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
+    // Footprints are data-driven: adding a multi-cell workstation only requires a new entry here.
+    const WORKSTATION_FOOTPRINTS={furnace:{width:2,height:2}};
+    function placementFootprint(id){return WORKSTATION_FOOTPRINTS[id]||{width:1,height:1};}
+    function workstationCells(st){const footprint=WORKSTATION_FOOTPRINTS[st.type]||{width:st.footprintW||1,height:st.footprintH||1},w=st.footprintW||footprint.width,h=st.footprintH||footprint.height,c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r-h+1+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
     function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
     const oldOccupied=placementCellOccupied;
-    placementCellOccupied=function(cell,layer){const w=selectedItem()==="furnace"?2:1,h=selectedItem()==="furnace"?2:1,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>{const existing=st.layer||"foreground";return workstationCovers(st,c+x,r-h+1+y)&&(existing===layer||(layer==="foreground"&&existing==="decoration")||(selectedItem()==="furnace"&&existing!=="background"));}))return true;return oldOccupied(cell,layer);};
+    placementCellOccupied=function(cell,layer){const footprint=placementFootprint(selectedItem()),w=footprint.width,h=footprint.height,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>{const existing=st.layer||"foreground";return workstationCovers(st,c+x,r-h+1+y)&&(existing===layer||(layer==="foreground"&&existing==="decoration")||(selectedItem()==="furnace"&&existing!=="background"));}))return true;return oldOccupied(cell,layer);};
     const oldPlaceSelectedAt=placeSelectedAt;
-    placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem();if(id==="furnace"){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE);if(!canReach(point)||placementCellOccupied(c,"decoration")||solidWorldCell(col,row)||solidWorldCell(col+1,row)||solidWorldCell(col,row-1)||solidWorldCell(col+1,row-1)){if(!deferRefresh)show("The entire furnace footprint must be clear.");return false;}}const ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&id==="furnace"&&structures.length>before){const st=structures[structures.length-1];st.footprintW=2;st.footprintH=2;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
+    placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem(),footprint=placementFootprint(id);if(footprint.width>1||footprint.height>1){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE),clear=canReach(point)&&!placementCellOccupied(c,"decoration")&&Array.from({length:footprint.height},(_,y)=>Array.from({length:footprint.width},(_,x)=>!solidWorldCell(col+x,row-footprint.height+1+y)).every(Boolean)).every(Boolean);if(!clear){if(!deferRefresh)show("The entire workstation footprint must be clear.");return false;}}const ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&(footprint.width>1||footprint.height>1)&&structures.length>before){const st=structures[structures.length-1];st.footprintW=footprint.width;st.footprintH=footprint.height;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
     const oldPlacementValid=placementValid;
-    placementValid=function(point){if(selectedItem()!=="furnace")return oldPlacementValid(point);const c=worldCell(point);return !placementCellOccupied(c,placementLayer("furnace"))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE)-1)&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE)-1)&&canReach(point);};
+    placementValid=function(point){const footprint=placementFootprint(selectedItem());if(footprint.width===1&&footprint.height===1)return oldPlacementValid(point);const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE);return !placementCellOccupied(c,placementLayer(selectedItem()))&&canReach(point)&&Array.from({length:footprint.height},(_,y)=>Array.from({length:footprint.width},(_,x)=>!solidWorldCell(col+x,row-footprint.height+1+y)).every(Boolean)).every(Boolean);};
     const oldStructureAt=structureAt;
     structureAt=function(point){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE);return structures.find(st=>workstationCovers(st,col,row)&&(st.layer||"foreground")==="foreground")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="decoration")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="background")||oldStructureAt(point);};
     const oldStructureAtCell=structureAtCell;
