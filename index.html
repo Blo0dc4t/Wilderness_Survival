@@ -1602,13 +1602,6 @@
     }
 
     function newWorld() {
-      try {
-        localStorage.removeItem("wildernessSaveV6");
-        localStorage.removeItem("wildernessSaveV5");
-        localStorage.removeItem("wildernessSaveV4");
-        localStorage.removeItem("wildernessSaveV3");
-        localStorage.removeItem("wildernessSaveV2");
-      } catch (e) {}
       seed = Math.floor(Math.random() * 999999);
       player = { x: 100, y: 200, w: 23, h: 55, vx: 0, vy: 0, ground: false, health: 100, hunger: 100, stamina: 100, facing: 1 };
       inv = { wood: 0, stone: 0, sticks: 0, sapling: 0, dirt: 0, fiber: 0, berries: 3, flowers: 0, ore: 0, food: 0, meal: 0 };
