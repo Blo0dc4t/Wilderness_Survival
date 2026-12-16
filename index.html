@@ -4253,7 +4253,7 @@
         if (withinReach && target && target.kind === "object") {
           const o = target.ref;
           let bx = o.x - camera.x, by = o.y - camera.y - 36;
-          ctx.strokeStyle = toolIsCorrect(o.type) ? "#ffe36b" : "#e45b5b";
+          ctx.strokeStyle = toolIsCorrect(o.type,target) ? "#ffe36b" : "#e45b5b";
           ctx.lineWidth = 2;
           ctx.strokeRect(bx - 1, by - 1, 34, 34);
         } else if (withinReach) {
@@ -4848,7 +4848,7 @@
     function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
     function workstationCenter(st){const w=st.footprintW||placementFootprint(st.type).width,h=st.footprintH||placementFootprint(st.type).height;return {x:st.x+w*TILE/2,y:(st.cellY??st.y)+TILE/2-(h-1)*TILE/2};}
     const oldOccupied=placementCellOccupied;
-    placementCellOccupied=function(cell,layer){const footprint=placementFootprint(selectedItem()),w=footprint.width,h=footprint.height,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>{const existing=st.layer||"foreground";return workstationCovers(st,c+x,r-h+1+y)&&(existing===layer||(layer==="foreground"&&existing==="decoration")||(selectedItem()==="furnace"&&existing!=="background"));}))return true;return oldOccupied(cell,layer);};
+    placementCellOccupied=function(cell,layer){const footprint=placementFootprint(selectedItem()),w=footprint.width,h=footprint.height,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE),cells=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)cells.push({col:c+x,row:r-h+1+y});if(selectedItem()==="door")cells.push({col:c,row:r-1});for(const p of cells)if(structures.some(st=>{const existing=st.layer||"foreground";return workstationCovers(st,p.col,p.row)&&(existing===layer||(layer==="foreground"&&existing==="decoration")||(footprint.width>1&&existing!=="background"));}))return true;return oldOccupied(cell,layer);};
     const oldPlaceSelectedAt=placeSelectedAt;
     placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem(),footprint=placementFootprint(id);if(footprint.width>1||footprint.height>1){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE),clear=canReach(point)&&!placementCellOccupied(c,"decoration")&&Array.from({length:footprint.height},(_,y)=>Array.from({length:footprint.width},(_,x)=>!solidWorldCell(col+x,row-footprint.height+1+y)).every(Boolean)).every(Boolean);if(!clear){if(!deferRefresh)show("The entire workstation footprint must be clear.");return false;}}const ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&(footprint.width>1||footprint.height>1)&&structures.length>before){const st=structures[structures.length-1];st.footprintW=footprint.width;st.footprintH=footprint.height;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
     const oldPlacementValid=placementValid;
