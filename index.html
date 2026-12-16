@@ -4307,6 +4307,8 @@
           const placedImage = sharedItemSvg[fx.tool] ? sharedWorldImage(fx.tool) : null;
           if (placedImage && placedImage.complete && placedImage.naturalWidth) ctx.drawImage(placedImage, 7, -13, 19, 19);
           else { ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(itemIcons[fx.tool] || "📦", 16, -5); }
+        } else if (customTools[fx.tool]) {
+          const customImage=sharedWorldImage(fx.tool);if(customImage?.complete&&customImage.naturalWidth)ctx.drawImage(customImage,5,-17,29,29);
         } else if (fx.tool === "axe" || fx.tool === "woodAxe") {
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(13, 0); ctx.stroke();
           ctx.save(); ctx.scale(1, -1);
@@ -4941,7 +4943,7 @@
       if(["wall","supportWall","door","floor","plankFloor","bench","chair","table","plant","bed","chest","largeChest","reinforcedChest","fire","woodBlock","plank","triangle"].includes(type))return ["axe"];
       return [];
     };
-    toolIsCorrect=function(type){const req=requiredToolFor(type),stats=getToolStats(selectedTool());if(!req.length)return true;if(!stats)return false;const tier=type==="ore"?3:req[0]==="pickaxe"?2:1;return stats.kind===req[0]&&stats.tier>=tier;};
+    toolIsCorrect=function(type){const req=requiredToolFor(type),stats=getToolStats(selectedTool());if(!req.length)return true;if(!stats)return false;const tier=type==="ore"?2:1;return stats.kind===req[0]&&stats.tier>=tier;};
     digInterval=function(o){const stats=getToolStats(selectedTool()),base={treeTrunk:.8,tree:.8,treeLeaf:.55,dirt:1.1,stone:1.25,rock:1.3,ore:1.45}[o?.type]||1;if(!stats)return base*3.2;const kind=["tree","treeTrunk","treeLeaf"].includes(o?.type)?"axe":"pickaxe";return base/(stats.speed*(stats.kind===kind?1:.48));};
     function wearModularTool(amount=1){
       const id=selectedItem(),t=customTools[id];if(!t)return;
@@ -4950,7 +4952,7 @@
       saveWorld();
     }
     const oldDigTarget=digTarget;
-    digTarget=function(target){const id=selectedItem(),before=customTools[id]?.durability,result=oldDigTarget(target);if(result&&before!==undefined&&customTools[id])wearModularTool(1);return result;};
+    digTarget=function(target){const id=selectedItem(),before=customTools[id]?.durability,result=oldDigTarget(target);if(result){structureCellIndex=null;if(before!==undefined&&customTools[id])wearModularTool(1);}return result;};
     attack=function(targetPoint=null){
       if(attackCooldown>0)return false;attackCooldown=.48;
       const cx=player.x+player.w/2,cy=player.y+player.h/2,aim=targetPoint||{x:cx+player.facing*90,y:cy},angle=Math.atan2(aim.y-cy,aim.x-cx);
@@ -4964,7 +4966,7 @@
       if(hits.length)wearModularTool(2);updateUI();return true;
     };
     // Assemble UI is injected into the existing inventory, preserving the existing inventory and crafting flow.
-    const assembly=document.createElement("section");assembly.id="modularAssembly";assembly.className="inventory-section";
+    const assembly=document.createElement("section");assembly.id="modularAssembly";assembly.className="inventory-section hidden";
     assembly.innerHTML=`<div class="section-label">⚒ MODULAR TOOL ASSEMBLY</div><div class="section-hint">Combine a head, shaft and binding. Materials determine mining tier, speed, damage, durability and reach.</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0">
       <label style="font-size:11px;color:#e5c98e">Head<select id="modHead" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select head</option><option value="pickHead_wood">Wood pickaxe head</option><option value="pickHead_stone">Stone pickaxe head</option><option value="pickHead_copper">Copper pickaxe head</option><option value="pickHead_iron">Iron pickaxe head</option><option value="axeHead_wood">Wood axe head</option><option value="axeHead_stone">Stone axe head</option><option value="axeHead_copper">Copper axe head</option><option value="axeHead_iron">Iron axe head</option><option value="blade_wood">Wooden blade</option><option value="blade_stone">Stone blade</option><option value="blade_copper">Copper blade</option><option value="blade_iron">Iron blade</option></select></label>
@@ -4996,8 +4998,17 @@
     // Legacy tools in existing saves become equivalent component-built items.
     const oldLoadWorld=loadWorld;
     loadWorld=function(){
+      try{const saved=JSON.parse(localStorage.getItem("wildernessSaveV8")||"null");if(saved?.customTools){customTools=saved.customTools;nextCustomToolId=saved.nextCustomToolId||1;}}catch(e){}
       const ok=oldLoadWorld();if(!ok)return false;
       customTools=customTools||{};
+      for(const [savedId,t] of Object.entries(customTools)){
+        const generated=createModularTool(t.head,t.shaft,t.binding);if(!generated)continue;
+        const art=sharedItemSvg[generated],name=itemNames[generated],icon=itemIcons[generated];
+        customTools[savedId]={...customTools[generated],...t};delete customTools[generated];
+        sharedItemSvg[savedId]=art;sharedWorldTypes.add(savedId);itemNames[savedId]=name;itemIcons[savedId]=icon;
+        delete sharedItemSvg[generated];delete itemNames[generated];delete itemIcons[generated];
+        const n=Number(savedId.split("_").pop());if(Number.isFinite(n))nextCustomToolId=Math.max(nextCustomToolId,n+1);
+      }
       for(const [old,parts] of Object.entries(legacyToolParts)){
         if(tools[old]||hotbarSlots.includes(old)||bagSlots.includes(old)){
           let id=[...hotbarSlots,...bagSlots].find(v=>v&&customTools[v]&&customTools[v].head===parts[0]);
@@ -5014,14 +5025,14 @@
     const oldSaveWorld=saveWorld;
     saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
     // Workstation footprint helpers: a furnace is one entity occupying four adjacent cells.
-    function workstationCells(st){const w=st.footprintW||(st.type==="furnace"?2:1),h=st.footprintH||(st.type==="furnace"?2:1),c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
+    function workstationCells(st){const w=st.footprintW||(st.type==="furnace"?2:1),h=st.footprintH||(st.type==="furnace"?2:1),c=Math.round(st.x/TILE),r=Math.round((st.cellY??st.y)/TILE),out=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)out.push({col:c+x,row:r-h+1+y});if(st.type==="door")out.push({col:c,row:r-1});return out;}
     function workstationCovers(st,col,row){return workstationCells(st).some(p=>p.col===col&&p.row===row);}
     const oldOccupied=placementCellOccupied;
-    placementCellOccupied=function(cell,layer){const w=selectedItem()==="furnace"?2:1,h=selectedItem()==="furnace"?2:1,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>(st.layer||"foreground")===layer&&workstationCovers(st,c+x,r+y)))return true;return oldOccupied(cell,layer);};
+    placementCellOccupied=function(cell,layer){const w=selectedItem()==="furnace"?2:1,h=selectedItem()==="furnace"?2:1,c=Math.round(cell.x/TILE),r=Math.round(cell.y/TILE);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(structures.some(st=>(st.layer||"foreground")===layer&&workstationCovers(st,c+x,r-h+1+y)))return true;return oldOccupied(cell,layer);};
     const oldPlaceSelectedAt=placeSelectedAt;
     placeSelectedAt=function(point,deferRefresh=false){const before=structures.length,id=selectedItem(),ok=oldPlaceSelectedAt(point,deferRefresh);if(ok&&id==="furnace"&&structures.length>before){const st=structures[structures.length-1];st.footprintW=2;st.footprintH=2;structureCellIndex=null;rebuildStructureCellIndex();saveWorld();}return ok;};
     const oldPlacementValid=placementValid;
-    placementValid=function(point){if(selectedItem()!=="furnace")return oldPlacementValid(point);const c=worldCell(point);return !placementCellOccupied(c,placementLayer("furnace"))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE)+1)&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE)+1)&&canReach(point);};
+    placementValid=function(point){if(selectedItem()!=="furnace")return oldPlacementValid(point);const c=worldCell(point);return !placementCellOccupied(c,placementLayer("furnace"))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE))&&!solidWorldCell(Math.floor(c.x/TILE),Math.floor(c.y/TILE)-1)&&!solidWorldCell(Math.floor(c.x/TILE)+1,Math.floor(c.y/TILE)-1)&&canReach(point);};
     const oldStructureAt=structureAt;
     structureAt=function(point){const c=worldCell(point),col=Math.floor(c.x/TILE),row=Math.floor(c.y/TILE);return structures.find(st=>workstationCovers(st,col,row)&&(st.layer||"foreground")==="foreground")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="decoration")||structures.find(st=>workstationCovers(st,col,row)&&st.layer==="background")||oldStructureAt(point);};
     const oldStructureAtCell=structureAtCell;
