@@ -3146,7 +3146,8 @@
         player.stamina = Math.max(0, player.stamina - 4);
       }
 
-      if(ladder&&(climbUp||climbDown)){player.vy=climbUp?-145:145;player.ground=false;}else if(!ladder)player.vy+=1050*dt;
+      const climbing = !!(ladder && (climbUp || climbDown));
+      if(climbing){player.vy=climbUp?-145:145;player.ground=false;}else if(!ladder)player.vy+=1050*dt;
       if(dropThrough){player.y+=3;player.vy=Math.max(110,player.vy);player.ground=false;}
       const previousX = player.x;
       const wantedX = Math.max(0, Math.min(WORLD_WIDTH - player.w, player.x + player.vx * dt));
@@ -3158,9 +3159,10 @@
       const previousY=player.y,previousBottom=player.y+player.h;
       const nextY=player.y+player.vy*dt,nextBottom=nextY+player.h;
       player.y=nextY;player.ground=false;
+      // Keep ladder movement within the same collision-safe vertical sweep as normal movement.
       if(actorOverlapsSolid(player.x,player.y,player.w,player.h)){
         let clear=previousY,blocked=nextY;
-        for(let n=0;n<12;n++){const mid=(clear+blocked)/2;if(actorOverlapsSolid(player.x,mid,player.w,player.h))blocked=mid;else clear=mid;}
+        for(let n=0;n<16;n++){const mid=(clear+blocked)/2;if(actorOverlapsSolid(player.x,mid,player.w,player.h))blocked=mid;else clear=mid;}
         player.y=clear;player.vy=0;
       }
       if (player.vy >= 0) {
