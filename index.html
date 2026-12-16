@@ -2009,12 +2009,13 @@
         const atStation = recipeHasStationAccess(r);
         const missing = Object.entries(r.cost).filter(([k, v]) => itemCount(k) < v).map(([k, v]) => `${v - itemCount(k)} ${itemNames[k] || k}`);
         const maxAvailable = maxCraftable(r);
-        const ready = maxAvailable > 0 && atStation;
+        const furnaceBusy=stationType==="furnace"&&!!activeCraftStationRef?.processing;
+        const ready = maxAvailable > 0 && atStation && !furnaceBusy;
         const cost = Object.entries(r.cost).map(([k, v]) => v + " " + (itemNames[k] || k)).join(", ") + (r.pack ? ` · +${r.pack} inventory slots` : "");
         const output = recipeOutput(r), icon = itemIconMarkup(output) || "⚒";
-        const reason = [...(station && !atStation ? [`Requires ${station}`] : []), ...(missing.length ? [`Missing: ${missing.join(", ")}`] : [])].join(" · ");
+        const reason = [...(station && !atStation ? [`Requires ${station}`] : []), ...(missing.length ? [`Missing: ${missing.join(", ")}`] : []), ...(furnaceBusy?["Furnace is processing a batch"]:[])].join(" · ");
         const tip = `${r.name}\nCost: ${cost}\n${reason || "Ready to craft"}`;
-        const status = station && !atStation ? `Requires: ${station}` : missing.length ? `Missing: ${missing.join(", ")}` : "Ready to craft";
+        const status = furnaceBusy ? "Furnace busy" : station && !atStation ? `Requires: ${station}` : missing.length ? `Missing: ${missing.join(", ")}` : "Ready to craft";
         return `<button title="${tip.replaceAll('"', '&quot;')}" class="recipe ${ready ? "ready" : "unready"} ${selectedRecipe === i ? "chosen" : ""}" onclick="chooseRecipe(${i})"><span><i class="recipe-icon">${icon}</i><span>${r.name}<small>${cost}<br>${status}${maxAvailable > 0 ? ` · Max: ${maxAvailable}` : ""}</small></span></span><b>${selectedRecipe === i ? "×" + queuedCrafts : (ready ? "✓" : "🔒")}</b></button>`;
       }).join("") || '<div class="item">No matching recipes.</div>';
     }
@@ -4697,7 +4698,7 @@
     };
     const MODULAR_SHAFTS={shaft_wood:{speed:1,durability:1,reach:1},shaft_hardwood:{speed:.94,durability:1.45,reach:1.08}};
     const MODULAR_BINDINGS={binding_fiber:{speed:1.04,durability:.85},binding_leather:{speed:1,durability:1.3}};
-    let customTools={},nextCustomToolId=1;
+    let customTools={},nextCustomToolId=1,activeCraftStationRef=null;
     const legacyToolParts={woodAxe:["axeHead_wood","shaft_wood","binding_fiber"],axe:["axeHead_stone","shaft_wood","binding_fiber"],woodPickaxe:["pickHead_wood","shaft_wood","binding_fiber"],pickaxe:["pickHead_stone","shaft_wood","binding_fiber"],woodSword:["blade_wood","shaft_wood","binding_fiber"],stoneSword:["blade_stone","shaft_wood","binding_fiber"]};
     let getToolStats,modularAttack;
     const modularItemNames={
@@ -4787,6 +4788,8 @@
       <label style="font-size:11px;color:#e5c98e">Binding<select id="modBinding" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select binding</option><option value="binding_fiber">Fibre binding</option><option value="binding_leather">Leather binding</option></select></label></div>
       <div id="modPreview" style="font-size:12px;color:#d6e0d4;min-height:32px">Choose all three components to preview your equipment.</div><button id="modAssemble" type="button" style="padding:9px 14px;background:#477c58;color:white;border:1px solid #8eae8d;border-radius:5px;font-weight:bold">ASSEMBLE TOOL / WEAPON</button>`;
     document.getElementById("craftingSection").appendChild(assembly);
+    const furnaceStatus=document.createElement("div");furnaceStatus.id="furnaceStatus";furnaceStatus.className="section-hint";furnaceStatus.style.marginTop="10px";furnaceStatus.style.display="none";document.getElementById("craftingSection").appendChild(furnaceStatus);
+    function updateFurnaceStatus(){const st=activeCraftStationRef,p=st?.processing;if(activeCraftStation!=="furnace"){furnaceStatus.style.display="none";return;}furnaceStatus.style.display="block";if(!p){furnaceStatus.textContent="Furnace idle · choose a smelting recipe to begin.";return;}const percent=Math.min(100,Math.floor(p.progress/p.duration*100)),label=itemNames[p.output]||p.output;const value=`Smelting ${label} · ${percent}% · ${p.remaining} remaining`;if(furnaceStatus.textContent!==value)furnaceStatus.textContent=value;}
     function updateModPreview(){
       const h=MODULAR_COMPONENTS[document.getElementById("modHead").value],sh=MODULAR_SHAFTS[document.getElementById("modShaft").value],bi=MODULAR_BINDINGS[document.getElementById("modBinding").value],el=document.getElementById("modPreview");
       if(!h||!sh||!bi){el.textContent="Choose a head, shaft and binding to preview your equipment.";return;}
@@ -4801,11 +4804,24 @@
       const id=createModularTool(h,sh,b);for(const part of [h,sh,b])setItemCount(part,itemCount(part)-1);setItemCount(id,1);slots[slots.indexOf(null)]=id;show("Assembled "+itemNames[id]+".");updateUI();saveWorld();
     });
     const oldRenderRecipes=renderRecipes;
-    renderRecipes=function(){oldRenderRecipes();assembly.classList.toggle("hidden",activeCraftStation!=="toolBench");updateModPreview();};
+    renderRecipes=function(){oldRenderRecipes();assembly.classList.toggle("hidden",activeCraftStation!=="toolBench");updateModPreview();updateFurnaceStatus();};
+    const oldClickSlot=clickSlot;
+    clickSlot=function(area,index){
+      if(selectedRecipe>=0&&recipes[selectedRecipe]?.station==="furnace"){
+        const recipe=recipes[selectedRecipe],furnace=activeCraftStationRef;
+        if(!furnace||furnace.type!=="furnace"||!recipeHasStationAccess(recipe)){show("Open the furnace and stand beside it to smelt.");return;}
+        if(furnace.processing){show("The furnace is already processing a batch.");return;}
+        const made=Math.min(Math.max(0,queuedCrafts),maxCraftable(recipe));
+        if(made<=0){show("Not enough ore or fuel to smelt this.");return;}
+        pay(recipe.cost,made);furnace.processing={output:recipeOutput(recipe),remaining:made,progress:0,duration:recipe.output==="ironIngot"?8:5};
+        selectedRecipe=-1;queuedCrafts=0;show(`Started smelting ${made} ${itemNames[furnace.processing.output]}.`);updateUI();saveWorld();return;
+      }
+      oldClickSlot(area,index);
+    };
     const oldShowItemTooltip=showItemTooltip;
     showItemTooltip=function(id,x=null,y=null,sticky=false){oldShowItemTooltip(id,x,y,sticky);if(id&&customTools[id]){const st=modularToolStats(id),el=document.getElementById("itemTooltip");if(el)el.textContent=`${itemNames[id]} · Tier ${st.tier} · ${st.durability} durability · ${st.damage} damage`;}};
     const oldToggleInventory=toggleInventory;
-    toggleInventory=function(force){oldToggleInventory(force);renderRecipes();};
+    toggleInventory=function(force){oldToggleInventory(force);if(document.getElementById("inventory").classList.contains("hidden"))activeCraftStationRef=null;renderRecipes();};
     recipeHasStationAccess=function(r){
       const type=recipeStationType(r);if(!type)return true;if(activeCraftStation!==type)return false;
       const px=player.x+player.w/2,py=player.y+player.h/2;
@@ -4843,6 +4859,8 @@
     };
     const oldSaveWorld=saveWorld;
     saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;delete d.tools;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
+    const oldUpdate=update;
+    update=function(dt){oldUpdate(dt);if(!gameStarted||paused||dead)return;let completed=false;for(const st of structures){const p=st.processing;if(st.type!=="furnace"||!p)continue;p.progress+=dt;while(p&&p.progress>=p.duration){p.progress-=p.duration;setItemCount(p.output,itemCount(p.output)+1);p.remaining--;completed=true;if(p.remaining<=0){st.processing=null;break;}}}updateFurnaceStatus();if(completed){show("Smelting complete. Your ingot is ready.");updateUI();saveWorld();}};
     const oldNewWorld=newWorld;
     newWorld=function(){customTools={};nextCustomToolId=1;for(const id of Object.keys(sharedItemSvg))if(id.startsWith("modTool_")){delete sharedItemSvg[id];sharedWorldTypes.delete(id);delete sharedWorldImageCache[id];delete itemNames[id];delete itemIcons[id];}localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
     // Footprints are data-driven: adding a multi-cell workstation only requires a new entry here.
@@ -4874,7 +4892,8 @@
     const oldOpenWorkbenchAt=openWorkbenchAt;
     openWorkbenchAt=function(point){
       const hit=structures.find(st=>["toolBench","furnace"].includes(st.type)&&workstationCovers(st,Math.floor(point.x/TILE),Math.floor(point.y/TILE)));
-      if(!hit)return oldOpenWorkbenchAt(point);
+      if(!hit){activeCraftStationRef=null;return oldOpenWorkbenchAt(point);}
+      activeCraftStationRef=hit;
       const px=player.x+player.w/2,py=player.y+player.h/2;
       const center=workstationCenter(hit);if(Math.hypot(center.x-px,center.y-py)>145){show("Move closer to use this workstation.");return true;}
       activeCraftStation=hit.type;toggleInventory(true);renderRecipes();show((hit.type==="toolBench"?"Toolsmith's Bench":"Stone Furnace")+": choose a recipe to craft.");return true;
