@@ -1428,12 +1428,6 @@
       }
     }
 
-    function restoreWholeTreeObjects() {
-      const groups=new Map();
-      objects=objects.filter(o=>{if(o.type!=="treeWood"&&o.type!=="treeLeaf")return true;if(o.type==="treeWood"){const id=o.treeId||("legacy-"+Math.round(o.x/TILE));if(!groups.has(id))groups.set(id,{x:o.x,y:o.cellY,hp:4,growth:1,leafStyle:o.leafStyle||0,type:"tree",treeId:id});}return false;});
-      for(const tree of groups.values())objects.push(tree);
-    }
-
     function buildTreeShape(tree, key) {
       const species = {
         oak: { minHeight: 3, maxHeight: 7, minWidth: 1, maxWidth: 2 },
@@ -1504,17 +1498,6 @@
       tree.leafStyle = tree.treeType === "spruce" ? 0 : tree.treeType === "birch" ? 1 : 2;
       tree.growth = 1;
       return tree;
-    }
-
-    function migrateWholeTreesToTrunks() {
-      structures = structures.filter(st => st.type !== "treeTrunk");
-      for (const tree of objects) {
-        if (tree.type !== "tree") continue;
-        const treeId = tree.treeId || ("tree-" + Math.round(tree.x / TILE));
-        tree.treeId = treeId;
-        const key = Math.round(tree.x / TILE) + Math.round(tree.y / TILE) * 31;
-        buildTreeShape(tree, key);
-      }
     }
 
     function generate() {
@@ -2675,13 +2658,13 @@
       if (!gameStarted) return;
       try {
         const data = {
-          version: 7, seed, terrain, objects, structures, enemies, groundDrops,
+          version: 9, seed, terrain, objects, structures, enemies, groundDrops,
           terrainBlocks: [...terrainBlocks], minedTerrain: [...minedTerrain],
-          player, inv, tools, day, time,
+          player, inv, day, time,
           craftedCounts: Object.fromEntries(Object.entries(craftedCounts).filter(([id]) => id !== "benchUnlocked" && itemNames[id])),
-          bagSlots, hotbarSlots, activeHotbar, worldSettings, equippedClothing
+          bagSlots, hotbarSlots, activeHotbar, worldSettings, equippedClothing, customTools, nextCustomToolId
         };
-        localStorage.setItem('wildernessSaveV7', JSON.stringify(data));
+        localStorage.setItem('wildernessSaveV9', JSON.stringify(data));
       } catch (e) {
         console.warn('Save failed', e);
       }
@@ -2689,54 +2672,20 @@
 
     function loadWorld() {
       try {
-        const raw = localStorage.getItem('wildernessSaveV8') || localStorage.getItem('wildernessSaveV7') || localStorage.getItem('wildernessSaveV6') || localStorage.getItem('wildernessSaveV5') || localStorage.getItem('wildernessSaveV4') || localStorage.getItem('wildernessSaveV3') || localStorage.getItem('wildernessSaveV2');
-        if (!raw) return false;
-        const d = JSON.parse(raw);
-        if (![2, 3, 4, 5, 6, 7, 8].includes(d.version) || !Array.isArray(d.terrain) || d.terrain.length !== WORLD_TILES) return false;
-        seed = d.seed;
-        terrain = d.terrain;
-        objects = d.objects || [];
-        restoreWholeTreeObjects();
-        structures = d.structures || [];
-        migrateWholeTreesToTrunks();
-        structures.forEach(st => {
-          if (st.type === "plankBlock") st.type = "plank";
-          if (st.sourceItem === "plankBlock") st.sourceItem = "plank";
-          if (["wall","supportWall","stoneBrickWall","stoneBrickSupportWall"].includes(st.type)) st.layer = "background";
-          else if (st.type === "door") st.layer = "foreground";
-          else if (["bench", "stoneBench", "fire", "torch", "bed", "chest", "largeChest", "reinforcedChest", "chair", "table", "plant", "ladder"].includes(st.type)) st.layer = "decoration";
-        });
-        enemies = d.enemies || [];
-        groundDrops = (d.groundDrops || []).map(drop => ({ ...drop, item: drop.item === "plankBlock" ? "plank" : drop.item === "ore" ? "copperOre" : drop.item }));
-        objects.forEach(o=>{if(o.type==="ore"&&!o.oreMaterial)o.oreMaterial="copper";});
-        terrainBlocks = new Map(d.terrainBlocks || []);
-        minedTerrain = new Set(d.minedTerrain || []);
-        Object.assign(player, d.player || {});
-        player.crouching = false;
-        player.h = 55;
-        Object.assign(inv, d.inv || {});
-        Object.assign(tools, d.tools || {});
-        day = d.day || 1;
-        time = d.time || 480;
-        craftedCounts = d.craftedCounts || {};
-        if (craftedCounts.plankBlock) craftedCounts.plank = (craftedCounts.plank || 0) + craftedCounts.plankBlock;
-        delete craftedCounts.plankBlock;
-        delete craftedCounts.benchUnlocked;
-        bagSlots = Array.isArray(d.bagSlots) ? d.bagSlots.map(id => id === "plankBlock" ? "plank" : id) : Array(24).fill(null);
-        while (bagSlots.length < 24) bagSlots.push(null);
-        hotbarSlots = Array.isArray(d.hotbarSlots) ? d.hotbarSlots.slice(0, 8).map(id => id === "plankBlock" ? "plank" : id) : Array(8).fill(null);
-        while (hotbarSlots.length < 8) hotbarSlots.push(null);
-        activeHotbar = Number.isInteger(d.activeHotbar) ? d.activeHotbar : 0;
-        equippedClothing = { head: null, torso: null, legs: null, feet: null, accessory: null, ...(d.equippedClothing || {}) };
-        grapplingHook = null;
-        worldSettings = { weightLimits: true, structuralCollapse: true, automaticFelling: true, ...(d.worldSettings || {}) };
-        pendingWorldSettings = { ...worldSettings };
-        repairWildlifePositions();
-        ensureWildlifePopulation();
-        return true;
-      } catch (e) {
-        return false;
-      }
+        const raw=localStorage.getItem('wildernessSaveV9');if(!raw)return false;
+        const d=JSON.parse(raw);if(d.version!==9||!Array.isArray(d.terrain)||d.terrain.length!==WORLD_TILES)return false;
+        seed=d.seed;terrain=d.terrain;objects=d.objects||[];structures=d.structures||[];enemies=d.enemies||[];groundDrops=d.groundDrops||[];
+        terrainBlocks=new Map(d.terrainBlocks||[]);minedTerrain=new Set(d.minedTerrain||[]);
+        Object.assign(player,d.player||{});player.crouching=false;player.h=55;Object.assign(inv,d.inv||{});
+        day=d.day||1;time=d.time||480;craftedCounts=d.craftedCounts||{};
+        bagSlots=Array.isArray(d.bagSlots)?d.bagSlots.slice():Array(24).fill(null);while(bagSlots.length<24)bagSlots.push(null);
+        hotbarSlots=Array.isArray(d.hotbarSlots)?d.hotbarSlots.slice(0,8):Array(8).fill(null);while(hotbarSlots.length<8)hotbarSlots.push(null);
+        activeHotbar=Number.isInteger(d.activeHotbar)?d.activeHotbar:0;
+        equippedClothing={head:null,torso:null,legs:null,feet:null,accessory:null,...(d.equippedClothing||{})};
+        grapplingHook=null;worldSettings={weightLimits:true,structuralCollapse:true,automaticFelling:true,...(d.worldSettings||{})};pendingWorldSettings={...worldSettings};
+        customTools=d.customTools||{};nextCustomToolId=d.nextCustomToolId||1;
+        repairWildlifePositions();ensureWildlifePopulation();return true;
+      }catch(e){return false;}
     }
 
     function interactFurniture() {
@@ -4662,7 +4611,7 @@
     function openPauseMenu(){if(!gameStarted||dead)return;paused=true;saveWorld();toggleInventory(false);toggleHousing(false);closeChest();document.getElementById("overlay").classList.remove("hidden");document.getElementById("menu").classList.add("hidden");document.getElementById("settingsPanel").classList.add("hidden");document.getElementById("pausePanel").classList.remove("hidden");}
     function resumeGame(){paused=false;document.getElementById("overlay").classList.add("hidden");document.getElementById("pausePanel").classList.add("hidden");}
     function loadPausedGame(){if(loadWorld()){paused=false;dead=false;document.getElementById("overlay").classList.add("hidden");document.getElementById("pausePanel").classList.add("hidden");show("Saved game loaded.");updateUI();}else show("No valid saved game was found.");}
-    function returnToMainMenu(){saveWorld();paused=false;gameStarted=false;document.getElementById("overlay").classList.remove("hidden");document.getElementById("pausePanel").classList.add("hidden");document.getElementById("settingsPanel").classList.add("hidden");document.getElementById("menu").classList.remove("hidden");document.querySelector("#menu h1").textContent="WILDERNESS";document.querySelector("#menu p").innerHTML="A world of your own awaits.<br>Gather resources. Craft tools. Build a home.<br>Survive as long as you can.";document.getElementById("menu-actions").innerHTML='<button id="continueButton" onclick="startGame()">CONTINUE</button><button onclick="openNewWorldSettings()">NEW WORLD</button>';document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV7")||localStorage.getItem("wildernessSaveV6")||localStorage.getItem("wildernessSaveV5")||localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";}
+    function returnToMainMenu(){saveWorld();paused=false;gameStarted=false;document.getElementById("overlay").classList.remove("hidden");document.getElementById("pausePanel").classList.add("hidden");document.getElementById("settingsPanel").classList.add("hidden");document.getElementById("menu").classList.remove("hidden");document.querySelector("#menu h1").textContent="WILDERNESS";document.querySelector("#menu p").innerHTML="A world of your own awaits.<br>Gather resources. Craft tools. Build a home.<br>Survive as long as you can.";document.getElementById("menu-actions").innerHTML='<button id="continueButton" onclick="startGame()">CONTINUE</button><button onclick="openNewWorldSettings()">NEW WORLD</button>';document.getElementById("continueButton").style.display=localStorage.getItem("wildernessSaveV9")?"inline-block":"none";}
     window.addEventListener("keydown", handleGameKeydown);
 
     window.addEventListener("keyup", e => {
@@ -4675,13 +4624,12 @@
     toggleInventory(false);
     toggleHousing(false);
     document.getElementById("chestPanel").classList.add("hidden");
-    document.getElementById("continueButton").style.display = (localStorage.getItem("wildernessSaveV7") || localStorage.getItem("wildernessSaveV6") || localStorage.getItem("wildernessSaveV5") || localStorage.getItem("wildernessSaveV4") || localStorage.getItem("wildernessSaveV3") || localStorage.getItem("wildernessSaveV2")) ? "inline-block" : "none";
+    document.getElementById("continueButton").style.display=localStorage.getItem("wildernessSaveV9")?"inline-block":"none";
     window.addEventListener("beforeunload", saveWorld);
     updateUI();
     requestAnimationFrame(loop);
   
-    // Modular equipment and multi-cell workstation extension.
-    // The old fixed tool recipes are removed; existing saved tools are migrated on load.
+    // Modular equipment and multi-cell workstation systems.
     const MODULAR_COMPONENTS = {
       pickHead_wood:{kind:"pickaxe",material:"wood",tier:1,speed:.85,damage:5,durability:55},
       pickHead_stone:{kind:"pickaxe",material:"stone",tier:2,speed:1,damage:8,durability:100},
@@ -4699,7 +4647,6 @@
     const MODULAR_SHAFTS={shaft_wood:{speed:1,durability:1,reach:1},shaft_hardwood:{speed:.94,durability:1.45,reach:1.08}};
     const MODULAR_BINDINGS={binding_fiber:{speed:1.04,durability:.85},binding_leather:{speed:1,durability:1.3}};
     let customTools={},nextCustomToolId=1,activeCraftStationRef=null;
-    const legacyToolParts={woodAxe:["axeHead_wood","shaft_wood","binding_fiber"],axe:["axeHead_stone","shaft_wood","binding_fiber"],woodPickaxe:["pickHead_wood","shaft_wood","binding_fiber"],pickaxe:["pickHead_stone","shaft_wood","binding_fiber"],woodSword:["blade_wood","shaft_wood","binding_fiber"],stoneSword:["blade_stone","shaft_wood","binding_fiber"]};
     let getToolStats,modularAttack;
     const modularItemNames={
       toolBench:"Toolsmith's bench",furnace:"Stone furnace",hide:"Animal hide",copperOre:"Copper ore",ironOre:"Iron ore",copperIngot:"Copper ingot",ironIngot:"Iron ingot",
@@ -4827,16 +4774,12 @@
       const px=player.x+player.w/2,py=player.y+player.h/2;
       return structures.some(st=>{if(st.type!==type)return false;const c=workstationCenter(st);return Math.hypot(c.x-px,c.y-py)<145;});
     };
-    // Legacy tools in existing saves become equivalent component-built items.
+    // Restore modular equipment only from the current save format.
     const oldLoadWorld=loadWorld;
     loadWorld=function(){
-      try{const saved=JSON.parse(localStorage.getItem("wildernessSaveV8")||"null");if(saved?.customTools){customTools=saved.customTools;nextCustomToolId=saved.nextCustomToolId||1;}else{customTools={};nextCustomToolId=1;}}catch(e){}
-      tools={};
+      customTools={};nextCustomToolId=1;tools={};
       const ok=oldLoadWorld();if(!ok)return false;
-      customTools=customTools||{};
-      if(inv.ore>0){craftedCounts.copperOre=(craftedCounts.copperOre||0)+inv.ore;inv.ore=0;}
-      for(const id of Object.keys(customTools)){const n=Number(id.split("_").pop());if(Number.isFinite(n))nextCustomToolId=Math.max(nextCustomToolId,n+1);}
-      for(const [savedId,t] of Object.entries(customTools)){
+      for(const [savedId,t] of Object.entries(customTools||{})){
         const generated=createModularTool(t.head,t.shaft,t.binding);if(!generated)continue;
         const art=sharedItemSvg[generated],name=itemNames[generated],icon=itemIcons[generated];
         customTools[savedId]={...customTools[generated],...t};delete customTools[generated];
@@ -4844,25 +4787,13 @@
         delete sharedItemSvg[generated];delete itemNames[generated];delete itemIcons[generated];sharedWorldTypes.delete(generated);delete sharedWorldImageCache[generated];delete sharedWorldImageCache[savedId];
         const n=Number(savedId.split("_").pop());if(Number.isFinite(n))nextCustomToolId=Math.max(nextCustomToolId,n+1);
       }
-      for(const st of structures)if(st.storage)for(const [old,parts] of Object.entries(legacyToolParts)){const count=Math.max(0,Number(st.storage[old])||0);if(count){delete st.storage[old];for(let n=0;n<count;n++){const id=createModularTool(...parts);st.storage[id]=1;}}}
-      for(const [old,parts] of Object.entries(legacyToolParts)){
-        if(tools[old]||hotbarSlots.includes(old)||bagSlots.includes(old)){
-          const id=createModularTool(...parts);
-          craftedCounts[id]=Math.max(1,craftedCounts[id]||0);
-          hotbarSlots=hotbarSlots.map(v=>v===old?id:v);bagSlots=bagSlots.map(v=>v===old?id:v);
-          if(tools[old]){const free=hotbarSlots.indexOf(null);if(free>=0&&!hotbarSlots.includes(id)&&!bagSlots.includes(id))hotbarSlots[free]=id;}
-          tools[old]=false;
-        }
-      }
       if(typeof rebuildStructureCellIndex==="function")rebuildStructureCellIndex();
       return true;
     };
-    const oldSaveWorld=saveWorld;
-    saveWorld=function(){oldSaveWorld();if(!gameStarted)return;try{const d=JSON.parse(localStorage.getItem("wildernessSaveV7")||"{}");d.version=8;delete d.tools;d.customTools=customTools;d.nextCustomToolId=nextCustomToolId;localStorage.setItem("wildernessSaveV8",JSON.stringify(d));}catch(e){console.warn("Modular save failed",e);}};
     const oldUpdate=update;
     update=function(dt){oldUpdate(dt);if(!gameStarted||paused||dead)return;let completed=false;for(const st of structures){const p=st.processing;if(st.type!=="furnace"||!p)continue;p.progress+=dt;while(p&&p.progress>=p.duration){p.progress-=p.duration;setItemCount(p.output,itemCount(p.output)+1);p.remaining--;completed=true;if(p.remaining<=0){st.processing=null;break;}}}updateFurnaceStatus();if(completed){show("Smelting complete. Your ingot is ready.");updateUI();saveWorld();}};
     const oldNewWorld=newWorld;
-    newWorld=function(){customTools={};nextCustomToolId=1;for(const id of Object.keys(sharedItemSvg))if(id.startsWith("modTool_")){delete sharedItemSvg[id];sharedWorldTypes.delete(id);delete sharedWorldImageCache[id];delete itemNames[id];delete itemIcons[id];}localStorage.removeItem("wildernessSaveV8");oldNewWorld();};
+    newWorld=function(){customTools={};nextCustomToolId=1;for(const id of Object.keys(sharedItemSvg))if(id.startsWith("modTool_")){delete sharedItemSvg[id];sharedWorldTypes.delete(id);delete sharedWorldImageCache[id];delete itemNames[id];delete itemIcons[id];}localStorage.removeItem("wildernessSaveV9");oldNewWorld();};
     // Footprints are data-driven: adding a multi-cell workstation only requires a new entry here.
     const WORKSTATION_FOOTPRINTS={furnace:{width:2,height:2}};
     function placementFootprint(id){return WORKSTATION_FOOTPRINTS[id]||{width:1,height:1};}
@@ -4915,8 +4846,8 @@
     // Custom tool artwork is used in the hand/action animation too.
     const oldSharedWorldImage=sharedWorldImage;
     sharedWorldImage=function(id){if(customTools[id]&&!sharedWorldImageCache[id]){const art=sharedItemSvg[id],svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">${art}</svg>`,img=new Image();img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);sharedWorldImageCache[id]=img;}return oldSharedWorldImage(id);};
-    // Update save availability checks to recognise the newest format.
-    document.getElementById("continueButton").style.display=(localStorage.getItem("wildernessSaveV8")||localStorage.getItem("wildernessSaveV7")||localStorage.getItem("wildernessSaveV6")||localStorage.getItem("wildernessSaveV5")||localStorage.getItem("wildernessSaveV4")||localStorage.getItem("wildernessSaveV3")||localStorage.getItem("wildernessSaveV2"))?"inline-block":"none";
+    // Continue only when a current-format save exists.
+    document.getElementById("continueButton").style.display=localStorage.getItem("wildernessSaveV9")?"inline-block":"none";
 
 </script>
 </body>
