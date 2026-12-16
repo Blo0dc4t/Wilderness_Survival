@@ -1067,6 +1067,8 @@
     let jumpQueued = false, jumpBuffer = 0, coyoteTime = 0;
     let trapdoorDropTimer = 0;
     let gameStarted = false, building = false, paused = false;
+    // Declare current-format equipment state before any save/load or UI callbacks can run.
+    let customTools = {}, nextCustomToolId = 1, activeCraftStationRef = null;
     let deathFragments = [];
     let selectedBuild = 0, selectedBlockRotation = 0;
     let day = 1, time = 480;
@@ -4639,7 +4641,6 @@
     };
     const MODULAR_SHAFTS={shaft_wood:{speed:1,durability:1,reach:1},shaft_hardwood:{speed:.94,durability:1.45,reach:1.08}};
     const MODULAR_BINDINGS={binding_fiber:{speed:1.04,durability:.85},binding_leather:{speed:1,durability:1.3}};
-    let customTools={},nextCustomToolId=1,activeCraftStationRef=null;
     let getToolStats,modularAttack;
     const modularItemNames={
       toolBench:"Toolsmith's bench",furnace:"Stone furnace",hide:"Animal hide",copperOre:"Copper ore",ironOre:"Iron ore",copperIngot:"Copper ingot",ironIngot:"Iron ingot",
