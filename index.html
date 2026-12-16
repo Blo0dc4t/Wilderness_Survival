@@ -4825,6 +4825,7 @@
         delete sharedItemSvg[generated];delete itemNames[generated];delete itemIcons[generated];sharedWorldTypes.delete(generated);delete sharedWorldImageCache[generated];delete sharedWorldImageCache[savedId];
         const n=Number(savedId.split("_").pop());if(Number.isFinite(n))nextCustomToolId=Math.max(nextCustomToolId,n+1);
       }
+      for(const st of structures)if(st.storage)for(const [old,parts] of Object.entries(legacyToolParts)){const count=Math.max(0,Number(st.storage[old])||0);if(count){delete st.storage[old];for(let n=0;n<count;n++){const id=createModularTool(...parts);st.storage[id]=1;}}}
       for(const [old,parts] of Object.entries(legacyToolParts)){
         if(tools[old]||hotbarSlots.includes(old)||bagSlots.includes(old)){
           const id=createModularTool(...parts);
