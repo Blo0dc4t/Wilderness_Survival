@@ -2003,6 +2003,7 @@
       renderSlots();
       renderRecipes();
       renderEquipment();
+      if(typeof toolsmithPanel!=="undefined"&&!toolsmithPanel.classList.contains("hidden"))toolsmithRender();
       const info = document.getElementById("queueInfo");
       if (info) {
         info.textContent = selectedRecipe >= 0
@@ -4566,6 +4567,7 @@
     }
 
     function handleGameKeydown(e) {
+      if(typeof toolsmithPanel!=="undefined"&&!toolsmithPanel.classList.contains("hidden")){if(e.key==="Escape"){toolsmithPanel.classList.add("hidden");activeCraftStation=null;activeCraftStationRef=null;}e.preventDefault();return;}
       keys[e.key] = true;
       keys[e.key.toLowerCase()] = true;
       keys[e.code] = true;
@@ -4676,22 +4678,6 @@
     recipes.unshift(
       {name:"Toolsmith's bench",cost:{wood:6,sticks:3,fiber:2},structure:"toolBench"},
       {name:"Stone furnace",cost:{stone:12,wood:4},structure:"furnace"},
-      {name:"Wooden pickaxe head",cost:{wood:2},output:"pickHead_wood",station:"toolBench"},
-      {name:"Stone pickaxe head",cost:{stone:3},output:"pickHead_stone",station:"toolBench"},
-      {name:"Copper pickaxe head",cost:{copperIngot:2},output:"pickHead_copper",station:"toolBench"},
-      {name:"Iron pickaxe head",cost:{ironIngot:2},output:"pickHead_iron",station:"toolBench"},
-      {name:"Wooden axe head",cost:{wood:2},output:"axeHead_wood",station:"toolBench"},
-      {name:"Stone axe head",cost:{stone:3},output:"axeHead_stone",station:"toolBench"},
-      {name:"Copper axe head",cost:{copperIngot:2},output:"axeHead_copper",station:"toolBench"},
-      {name:"Iron axe head",cost:{ironIngot:2},output:"axeHead_iron",station:"toolBench"},
-      {name:"Wooden blade",cost:{wood:3},output:"blade_wood",station:"toolBench"},
-      {name:"Stone blade",cost:{stone:4},output:"blade_stone",station:"toolBench"},
-      {name:"Copper blade",cost:{copperIngot:2},output:"blade_copper",station:"toolBench"},
-      {name:"Iron blade",cost:{ironIngot:2},output:"blade_iron",station:"toolBench"},
-      {name:"Wooden shaft",cost:{wood:2},output:"shaft_wood",station:"toolBench"},
-      {name:"Hardwood shaft",cost:{wood:4},output:"shaft_hardwood",bench:true},
-      {name:"Fibre binding",cost:{fiber:2},output:"binding_fiber",station:"toolBench"},
-      {name:"Leather binding",cost:{hide:2},output:"binding_leather",station:"toolBench"},
       {name:"Smelt copper ingot",cost:{copperOre:1,wood:1},output:"copperIngot",station:"furnace"},
       {name:"Smelt iron ingot",cost:{ironOre:2,wood:1},output:"ironIngot",station:"furnace"}
     );
@@ -4740,32 +4726,105 @@
       }
       if(hits.length)wearModularTool(2);updateUI();return true;
     };
-    // Assemble UI is injected into the existing inventory, preserving the existing inventory and crafting flow.
-    const assembly=document.createElement("section");assembly.id="modularAssembly";assembly.className="inventory-section hidden";
-    assembly.innerHTML=`<div class="section-label">⚒ MODULAR TOOL ASSEMBLY</div><div class="section-hint">Combine a head, shaft and binding. Materials determine mining tier, speed, damage, durability and reach.</div>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0">
-      <label style="font-size:11px;color:#e5c98e">Head<select id="modHead" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select head</option><option value="pickHead_wood">Wood pickaxe head</option><option value="pickHead_stone">Stone pickaxe head</option><option value="pickHead_copper">Copper pickaxe head</option><option value="pickHead_iron">Iron pickaxe head</option><option value="axeHead_wood">Wood axe head</option><option value="axeHead_stone">Stone axe head</option><option value="axeHead_copper">Copper axe head</option><option value="axeHead_iron">Iron axe head</option><option value="blade_wood">Wooden blade</option><option value="blade_stone">Stone blade</option><option value="blade_copper">Copper blade</option><option value="blade_iron">Iron blade</option></select></label>
-      <label style="font-size:11px;color:#e5c98e">Shaft<select id="modShaft" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select shaft</option><option value="shaft_wood">Wooden shaft</option><option value="shaft_hardwood">Hardwood shaft</option></select></label>
-      <label style="font-size:11px;color:#e5c98e">Binding<select id="modBinding" style="display:block;width:100%;padding:8px;background:#101a14;color:white"><option value="">Select binding</option><option value="binding_fiber">Fibre binding</option><option value="binding_leather">Leather binding</option></select></label></div>
-      <div id="modPreview" style="font-size:12px;color:#d6e0d4;min-height:32px">Choose all three components to preview your equipment.</div><button id="modAssemble" type="button" style="padding:9px 14px;background:#477c58;color:white;border:1px solid #8eae8d;border-radius:5px;font-weight:bold">ASSEMBLE TOOL / WEAPON</button>`;
-    document.getElementById("craftingSection").appendChild(assembly);
-    const furnaceStatus=document.createElement("div");furnaceStatus.id="furnaceStatus";furnaceStatus.className="section-hint";furnaceStatus.style.marginTop="10px";furnaceStatus.style.display="none";document.getElementById("craftingSection").appendChild(furnaceStatus);
-    function updateFurnaceStatus(){const st=activeCraftStationRef,p=st?.processing;if(activeCraftStation!=="furnace"){furnaceStatus.style.display="none";return;}furnaceStatus.style.display="block";if(!p){furnaceStatus.textContent="Furnace idle · choose a smelting recipe to begin.";return;}const percent=Math.min(100,Math.floor(p.progress/p.duration*100)),label=itemNames[p.output]||p.output;const value=`Smelting ${label} · ${percent}% · ${p.remaining} remaining`;if(furnaceStatus.textContent!==value)furnaceStatus.textContent=value;}
-    function updateModPreview(){
-      const h=MODULAR_COMPONENTS[document.getElementById("modHead").value],sh=MODULAR_SHAFTS[document.getElementById("modShaft").value],bi=MODULAR_BINDINGS[document.getElementById("modBinding").value],el=document.getElementById("modPreview");
-      if(!h||!sh||!bi){el.textContent="Choose a head, shaft and binding to preview your equipment.";return;}
-      el.textContent=`${h.material} ${h.kind} · Mining tier ${h.tier} · Speed ${(h.speed*sh.speed*bi.speed).toFixed(2)} · Damage ${h.damage} · Durability ${Math.round(h.durability*sh.durability*bi.durability)} · Reach ${sh.reach.toFixed(2)}×`;
+    // Dedicated Toolsmith's Bench: slot-based component crafting and modular tool assembly.
+    const toolsmithStyle=document.createElement("style");
+    toolsmithStyle.textContent=`
+      #toolsmithPanel{position:fixed;z-index:12;inset:3vh 3vw;background:linear-gradient(145deg,#26372e,#17221d 52%,#111a16);border:3px solid #92734a;border-radius:13px;padding:16px;box-shadow:0 18px 70px #000d;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+      #toolsmithPanel.hidden{display:none}.ts-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #806b4a;padding-bottom:10px}
+      .ts-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;min-height:0;flex:1}
+      .ts-sidebar,.ts-main,.ts-inventory{background:#0e1713b8;border:1px solid #526657;border-radius:9px;padding:11px;min-height:0}
+      .ts-sidebar{overflow:auto}.ts-main{display:flex;flex-direction:column;gap:12px;overflow:auto}.ts-nav-title{font-size:11px;letter-spacing:1.5px;color:#e5c98e;font-weight:bold;margin:7px 0}
+      .ts-nav{width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:9px;margin:3px 0;background:#1c2b22;border:1px solid #526657;border-radius:6px;color:#fff;cursor:pointer}
+      .ts-nav.active{border-color:#f0d48b;background:#354b38;outline:1px solid #f0d48b}
+      .ts-workarea{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:12px;align-items:stretch}.ts-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+      .ts-slot{min-height:105px;border:2px dashed #87958b;border-radius:8px;background:linear-gradient(145deg,#46564b,#26352c);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;cursor:pointer}
+      .ts-slot.filled{border-style:solid;border-color:#b49a6b;background:linear-gradient(145deg,#53654e,#344536)}.ts-slot.output{border-style:solid;border-color:#d0ae68;background:linear-gradient(145deg,#594a2b,#30291d);min-height:132px}
+      .ts-slot .slot-icon{font-size:30px;width:42px;height:40px;display:grid;place-items:center}.ts-slot .slot-icon svg{width:100%;height:100%}.ts-slot small{color:#d1d9d0;text-align:center;font-size:11px}
+      .ts-output-wrap{display:flex;flex-direction:column;gap:6px}.ts-output-wrap button{padding:9px;background:#477c58;color:white;border:1px solid #8eae8d;border-radius:5px;font-weight:bold;cursor:pointer}
+      .ts-inventory{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto}.ts-inventory .slot-grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}.ts-inventory .slot{min-height:68px}
+      .ts-hint{font-size:12px;color:#aebdaf;line-height:1.45}.ts-section-label{font-size:12px;letter-spacing:1.5px;color:#e5c98e;font-weight:bold}
+      @media(max-width:760px){#toolsmithPanel{inset:1vh 1vw;padding:9px}.ts-layout{grid-template-columns:125px minmax(0,1fr)}.ts-workarea{grid-template-columns:minmax(0,1fr) 110px}.ts-slots{grid-template-columns:repeat(2,minmax(0,1fr))}.ts-slot{min-height:82px}.ts-inventory .slot-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}}
+    `;
+    document.head.appendChild(toolsmithStyle);
+    const toolsmithPanel=document.createElement("section");toolsmithPanel.id="toolsmithPanel";toolsmithPanel.className="hidden";
+    toolsmithPanel.innerHTML=`
+      <div class="ts-head"><div><h3>⚒ TOOLSMITH'S BENCH</h3><div class="ts-hint">Drag items into slots, or shift-click to fill the first compatible slot.</div></div><button class="panel-close" id="tsClose" aria-label="Close Toolsmith's Bench">×</button></div>
+      <div class="ts-layout"><aside class="ts-sidebar"><div class="ts-nav-title">TOOLS</div><div id="tsToolNav"></div><div class="ts-nav-title">COMPONENTS</div><div id="tsComponentNav"></div></aside>
+      <div class="ts-main"><div><div class="ts-section-label" id="tsSelectionTitle">PICKAXE ASSEMBLY</div><div class="ts-hint" id="tsSelectionHint">Place a compatible head, shaft and binding into the slots.</div></div>
+      <div class="ts-workarea"><div><div class="ts-section-label">INPUT SLOTS</div><div class="ts-slots" id="tsInputSlots"></div></div><div class="ts-output-wrap"><div class="ts-section-label">OUTPUT</div><button class="ts-slot output" id="tsOutput" type="button"><span class="slot-icon">＋</span><small>Complete the inputs</small></button><div class="ts-hint" id="tsOutputHint">Finished item appears here.</div></div></div>
+      <div class="ts-hint" id="tsStatus">Choose a tool or component from the left.</div>
+      <div class="ts-inventory"><div class="ts-section-label">YOUR ENTIRE INVENTORY</div><div class="ts-hint">Hotbar and every backpack slot are available below.</div><div class="ts-section-label">HOTBAR</div><div id="tsHotbar" class="slot-grid"></div><div class="ts-section-label">BACKPACK</div><div id="tsBag" class="slot-grid"></div></div></div></div>`;
+    document.body.appendChild(toolsmithPanel);
+    const TOOLSMITH_TOOLS=[{id:"pickaxe",name:"Pickaxe",kind:"pickaxe"},{id:"axe",name:"Axe",kind:"axe"},{id:"sword",name:"Sword",kind:"sword"}];
+    const TOOLSMITH_COMPONENTS=[
+      {id:"pickHead",name:"Pickaxe head"},{id:"axeHead",name:"Axe head"},{id:"blade",name:"Blade"},{id:"shaft",name:"Shaft"},{id:"binding",name:"Binding"}
+    ];
+    const TOOLSMITH_COMPONENT_RECIPES={
+      pickHead_wood:[{id:"wood",count:2}],pickHead_stone:[{id:"stone",count:3}],pickHead_copper:[{id:"copperIngot",count:2}],pickHead_iron:[{id:"ironIngot",count:2}],
+      axeHead_wood:[{id:"wood",count:2}],axeHead_stone:[{id:"stone",count:3}],axeHead_copper:[{id:"copperIngot",count:2}],axeHead_iron:[{id:"ironIngot",count:2}],
+      blade_wood:[{id:"wood",count:3}],blade_stone:[{id:"stone",count:4}],blade_copper:[{id:"copperIngot",count:2}],blade_iron:[{id:"ironIngot",count:2}],
+      shaft_wood:[{id:"wood",count:2}],shaft_hardwood:[{id:"wood",count:4}],binding_fiber:[{id:"fiber",count:2}],binding_leather:[{id:"hide",count:2}]
+    };
+    let toolsmithMode="tool",toolsmithSelection="pickaxe",toolsmithDragged=null;
+    function toolsmithStation(){return activeCraftStationRef?.type==="toolBench"?activeCraftStationRef:null;}
+    function toolsmithEnsureState(st){st.assemblySlots=Array.isArray(st.assemblySlots)?st.assemblySlots:Array(3).fill(null);st.componentInputs=st.componentInputs&&typeof st.componentInputs==="object"?st.componentInputs:{};return st;}
+    function toolsmithRequirements(){return toolsmithMode==="tool"?null:TOOLSMITH_COMPONENT_RECIPES[toolsmithSelection]||[];}
+    function toolsmithCurrentInputs(st){toolsmithEnsureState(st);if(toolsmithMode==="tool")return st.assemblySlots;return st.componentInputs[toolsmithSelection]||(st.componentInputs[toolsmithSelection]=Array(toolsmithRequirements().length).fill(null));}
+    function toolsmithExpected(i){if(toolsmithMode==="tool")return ["head","shaft","binding"][i];return toolsmithRequirements()[i]?.id||null;}
+    function toolsmithCanAccept(id,i){if(!id)return false;const expected=toolsmithExpected(i);if(toolsmithMode==="tool"){if(expected==="head")return !!MODULAR_COMPONENTS[id]&&MODULAR_COMPONENTS[id].kind===toolsmithSelection;if(expected==="shaft")return !!MODULAR_SHAFTS[id];return !!MODULAR_BINDINGS[id];}return id===expected;}
+    function toolsmithIsReady(st){const a=toolsmithCurrentInputs(st);if(toolsmithMode==="tool")return a.length===3&&a.every(Boolean)&&MODULAR_COMPONENTS[a[0]?.id]?.kind===toolsmithSelection&&!!MODULAR_SHAFTS[a[1]?.id]&&!!MODULAR_BINDINGS[a[2]?.id];return a.length>0&&a.every((v,i)=>v&&v.id===toolsmithRequirements()[i].id&&v.count>=toolsmithRequirements()[i].count);}
+    function toolsmithRenderNav(){
+      document.getElementById("tsToolNav").innerHTML=TOOLSMITH_TOOLS.map(t=>`<button class="ts-nav ${toolsmithMode==="tool"&&toolsmithSelection===t.id?"active":""}" data-ts-mode="tool" data-ts-id="${t.id}"><span>${t.id==="pickaxe"?"⛏️":t.id==="axe"?"🪓":"🗡️"}</span>${t.name}</button>`).join("");
+      document.getElementById("tsComponentNav").innerHTML=TOOLSMITH_COMPONENTS.map(c=>`<button class="ts-nav ${toolsmithMode==="component"&&toolsmithSelection===c.id?"active":""}" data-ts-mode="component" data-ts-id="${c.id}"><span>⚒</span>${c.name}</button>`).join("");
     }
-    for(const id of ["modHead","modShaft","modBinding"])document.getElementById(id).addEventListener("change",updateModPreview);
-    document.getElementById("modAssemble").addEventListener("click",()=>{
-      const h=document.getElementById("modHead").value,sh=document.getElementById("modShaft").value,b=document.getElementById("modBinding").value;
-      if(!MODULAR_COMPONENTS[h]||!MODULAR_SHAFTS[sh]||!MODULAR_BINDINGS[b]){show("Choose all three components.");return;}
-      if([h,sh,b].some(id=>itemCount(id)<1)){show("You do not have all three selected components.");return;}
-      const slots=hotbarSlots.includes(null)?hotbarSlots:bagSlots;if(!slots.includes(null)){show("Make room in your inventory before assembling.");return;}
-      const id=createModularTool(h,sh,b);for(const part of [h,sh,b])setItemCount(part,itemCount(part)-1);setItemCount(id,1);slots[slots.indexOf(null)]=id;show("Assembled "+itemNames[id]+".");updateUI();saveWorld();
+    function toolsmithSlotMarkup(slot,i){
+      const id=slot?.id||null,count=slot?.count||1,name=id?(itemNames[id]||id):(toolsmithExpected(i)||"Empty");
+      return `<button type="button" class="ts-slot ${id?"filled":""}" data-ts-slot="${i}" title="${id?name+" · click to return":name}"><span class="slot-icon">${id?itemIconMarkup(id):"＋"}</span><b>${id?name:toolsmithMode==="tool"?["Head","Shaft","Binding"][i]:"Material "+(i+1)}</b><small>${id?(count>1?count+" × ":"")+"Click to remove":"Drop compatible item here"}</small></button>`;
+    }
+    function toolsmithInventoryMarkup(id,area,i){const count=id?itemCount(id):0,name=id?(itemNames[id]||id):"Empty";return `<button type="button" class="slot" draggable="true" data-ts-area="${area}" data-ts-index="${i}" title="${name}" aria-label="${name}"><span class="slot-icon">${id?itemIconMarkup(id):"＋"}</span><span class="slot-name">${name}</span>${id?`<span class="slot-count">${count}</span>`:""}</button>`;}
+    function toolsmithRender(){
+      const st=toolsmithStation();if(!st)return;toolsmithEnsureState(st);syncSlots();toolsmithRenderNav();
+      const title=toolsmithMode==="tool"?(TOOLSMITH_TOOLS.find(v=>v.id===toolsmithSelection)?.name||"Tool")+" assembly":(itemNames[toolsmithSelection]||toolsmithSelection);
+      document.getElementById("tsSelectionTitle").textContent=title.toUpperCase();
+      document.getElementById("tsSelectionHint").textContent=toolsmithMode==="tool"?"Insert the matching head, a shaft and a binding to assemble this tool.":"Insert the required materials into the input slots, then collect the finished component.";
+      const inputs=toolsmithCurrentInputs(st),ready=toolsmithIsReady(st),output=document.getElementById("tsOutput");
+      document.getElementById("tsInputSlots").innerHTML=inputs.map((v,i)=>toolsmithSlotMarkup(v,i)).join("");
+      output.innerHTML=ready?`<span class="slot-icon">${toolsmithMode==="tool"?"⚒":itemIconMarkup(toolsmithSelection)}</span><b>${toolsmithMode==="tool"?"Finished "+title:itemNames[toolsmithSelection]}</b><small>Click to collect</small>`:`<span class="slot-icon">＋</span><b>Output</b><small>Complete the inputs</small>`;
+      output.disabled=!ready;output.style.opacity=ready?"1":".55";
+      document.getElementById("tsOutputHint").textContent=ready?(toolsmithMode==="tool"?"Creates a tool using the selected components.":"Creates one finished component."):"The output becomes available when every input is correct.";
+      document.getElementById("tsStatus").textContent=ready?"Ready · click the output slot to collect.":toolsmithMode==="tool"?"A compatible head, shaft and binding are required.":"Add the required material quantities to the input slots.";
+      document.getElementById("tsHotbar").innerHTML=hotbarSlots.map((id,i)=>toolsmithInventoryMarkup(id,"hotbar",i)).join("");
+      document.getElementById("tsBag").innerHTML=bagSlots.map((id,i)=>toolsmithInventoryMarkup(id,"bag",i)).join("");
+    }
+    function toolsmithDeposit(area,index,slotIndex,all=false){
+      const source=area==="bag"?bagSlots:hotbarSlots,id=source[index],st=toolsmithStation();if(!id||!st)return false;
+      const inputs=toolsmithCurrentInputs(st);if(slotIndex<0||slotIndex>=inputs.length||!toolsmithCanAccept(id,slotIndex))return false;
+      const current=inputs[slotIndex];if(current&&current.id!==id)return false;
+      const required=toolsmithMode==="tool"?1:toolsmithRequirements()[slotIndex].count,room=required-(current?.count||0);if(room<=0)return false;
+      const amount=Math.min(itemCount(id),all?room:1,room);if(amount<=0)return false;
+      setItemCount(id,itemCount(id)-amount);inputs[slotIndex]={id,count:(current?.count||0)+amount};stackSelection=null;updateUI();toolsmithRender();saveWorld();return true;
+    }
+    function toolsmithRemove(i){const st=toolsmithStation();if(!st)return;const a=toolsmithCurrentInputs(st),v=a[i];if(!v)return;setItemCount(v.id,itemCount(v.id)+(v.count||1));a[i]=null;updateUI();toolsmithRender();saveWorld();}
+    function toolsmithCollect(){
+      const st=toolsmithStation();if(!st||!toolsmithIsReady(st))return;const a=toolsmithCurrentInputs(st);let id;
+      if(toolsmithMode==="tool"){id=createModularTool(a[0].id,a[1].id,a[2].id);if(!id){show("Those components cannot be assembled.");return;}}else id=toolsmithSelection;
+      for(let i=0;i<a.length;i++)a[i]=null;setItemCount(id,itemCount(id)+1);show("Created "+(itemNames[id]||id)+".");updateUI();toolsmithRender();saveWorld();
+    }
+    toolsmithPanel.addEventListener("click",e=>{
+      const nav=e.target.closest?.("[data-ts-mode]");if(nav){toolsmithMode=nav.dataset.tsMode;toolsmithSelection=nav.dataset.tsId;toolsmithRender();return;}
+      const input=e.target.closest?.("[data-ts-slot]");if(input){toolsmithRemove(Number(input.dataset.tsSlot));return;}
+      if(e.target.closest?.("#tsOutput")){toolsmithCollect();return;}
+      const item=e.target.closest?.("[data-ts-area]");if(item&&e.shiftKey){const area=item.dataset.tsArea,index=Number(item.dataset.tsIndex),id=(area==="bag"?bagSlots:hotbarSlots)[index],a=toolsmithCurrentInputs(toolsmithStation()),target=a.findIndex((v,i)=>toolsmithCanAccept(id,i)&&(!v||v.id===id)&&(toolsmithMode==="tool"?!v:v.count<toolsmithRequirements()[i].count));if(target>=0)toolsmithDeposit(area,index,target,true);e.preventDefault();e.stopPropagation();}
     });
+    toolsmithPanel.addEventListener("dragstart",e=>{const item=e.target.closest?.("[data-ts-area]");if(!item)return;toolsmithDragged={area:item.dataset.tsArea,index:Number(item.dataset.tsIndex)};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","toolsmith");});
+    toolsmithPanel.addEventListener("dragover",e=>{if(e.target.closest?.("[data-ts-slot]")&&toolsmithDragged)e.preventDefault();});
+    toolsmithPanel.addEventListener("drop",e=>{const target=e.target.closest?.("[data-ts-slot]");if(!target||!toolsmithDragged)return;e.preventDefault();e.stopPropagation();toolsmithDeposit(toolsmithDragged.area,toolsmithDragged.index,Number(target.dataset.tsSlot));toolsmithDragged=null;});
+    toolsmithPanel.addEventListener("dragend",()=>{toolsmithDragged=null;});
+    document.getElementById("tsClose").addEventListener("click",()=>{toolsmithPanel.classList.add("hidden");activeCraftStation=null;activeCraftStationRef=null;});
+    function openToolsmith(st){activeCraftStationRef=st;activeCraftStation="toolBench";toolsmithMode="tool";toolsmithSelection="pickaxe";toolsmithEnsureState(st);toggleInventory(false);toolsmithPanel.classList.remove("hidden");toolsmithRender();}
+    function updateFurnaceStatus(){const st=activeCraftStationRef,p=st?.processing;if(activeCraftStation!=="furnace"){furnaceStatus.style.display="none";return;}furnaceStatus.style.display="block";if(!p){furnaceStatus.textContent="Furnace idle · choose a smelting recipe to begin.";return;}const percent=Math.min(100,Math.floor(p.progress/p.duration*100)),label=itemNames[p.output]||p.output,value=`Smelting ${label} · ${percent}% · ${p.remaining} remaining`;if(furnaceStatus.textContent!==value)furnaceStatus.textContent=value;}
     const oldRenderRecipes=renderRecipes;
-    renderRecipes=function(){oldRenderRecipes();assembly.classList.toggle("hidden",activeCraftStation!=="toolBench");updateModPreview();updateFurnaceStatus();};
+    renderRecipes=function(){oldRenderRecipes();updateFurnaceStatus();};
     const oldClickSlot=clickSlot;
     clickSlot=function(area,index){
       if(selectedRecipe>=0&&recipes[selectedRecipe]?.station==="furnace"){
@@ -4782,7 +4841,7 @@
     const oldShowItemTooltip=showItemTooltip;
     showItemTooltip=function(id,x=null,y=null,sticky=false){oldShowItemTooltip(id,x,y,sticky);if(id&&customTools[id]){const st=modularToolStats(id),el=document.getElementById("itemTooltip");if(el)el.textContent=`${itemNames[id]} · Tier ${st.tier} · ${st.durability} durability · ${st.damage} damage`;}};
     const oldToggleInventory=toggleInventory;
-    toggleInventory=function(force){oldToggleInventory(force);if(document.getElementById("inventory").classList.contains("hidden"))activeCraftStationRef=null;renderRecipes();};
+    toggleInventory=function(force){oldToggleInventory(force);if(document.getElementById("inventory").classList.contains("hidden")){activeCraftStationRef=null;if(typeof toolsmithPanel!=="undefined")toolsmithPanel.classList.add("hidden");}renderRecipes();};
     recipeHasStationAccess=function(r){
       const type=recipeStationType(r);if(!type)return true;if(activeCraftStation!==type)return false;
       const px=player.x+player.w/2,py=player.y+player.h/2;
@@ -4841,7 +4900,8 @@
       activeCraftStationRef=hit;
       const px=player.x+player.w/2,py=player.y+player.h/2;
       const center=workstationCenter(hit);if(Math.hypot(center.x-px,center.y-py)>145){show("Move closer to use this workstation.");return true;}
-      activeCraftStation=hit.type;toggleInventory(true);renderRecipes();show((hit.type==="toolBench"?"Toolsmith's Bench":"Stone Furnace")+": choose a recipe to craft.");return true;
+      if(hit.type==="toolBench"){openToolsmith(hit);show("Toolsmith's Bench opened.");return true;}
+      activeCraftStation=hit.type;toggleInventory(true);renderRecipes();show("Stone Furnace: choose a smelting recipe.");return true;
     };
     const oldInteractFurniture=interactFurniture;
     interactFurniture=function(){
