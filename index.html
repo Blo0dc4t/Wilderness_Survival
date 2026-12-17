@@ -2003,7 +2003,6 @@
       renderSlots();
       renderRecipes();
       renderEquipment();
-      if(typeof toolsmithPanel!=="undefined"&&!toolsmithPanel.classList.contains("hidden"))toolsmithRender();
       const info = document.getElementById("queueInfo");
       if (info) {
         info.textContent = selectedRecipe >= 0
@@ -4756,15 +4755,19 @@
       <div class="ts-inventory"><div class="ts-section-label">YOUR ENTIRE INVENTORY</div><div class="ts-hint">Hotbar and every backpack slot are available below.</div><div class="ts-section-label">HOTBAR</div><div id="tsHotbar" class="slot-grid"></div><div class="ts-section-label">BACKPACK</div><div id="tsBag" class="slot-grid"></div></div></div></div>`;
     document.body.appendChild(toolsmithPanel);
     const TOOLSMITH_TOOLS=[{id:"pickaxe",name:"Pickaxe",kind:"pickaxe"},{id:"axe",name:"Axe",kind:"axe"},{id:"sword",name:"Sword",kind:"sword"}];
-    const TOOLSMITH_COMPONENTS=[
-      {id:"pickHead",name:"Pickaxe head"},{id:"axeHead",name:"Axe head"},{id:"blade",name:"Blade"},{id:"shaft",name:"Shaft"},{id:"binding",name:"Binding"}
-    ];
     const TOOLSMITH_COMPONENT_RECIPES={
       pickHead_wood:[{id:"wood",count:2}],pickHead_stone:[{id:"stone",count:3}],pickHead_copper:[{id:"copperIngot",count:2}],pickHead_iron:[{id:"ironIngot",count:2}],
       axeHead_wood:[{id:"wood",count:2}],axeHead_stone:[{id:"stone",count:3}],axeHead_copper:[{id:"copperIngot",count:2}],axeHead_iron:[{id:"ironIngot",count:2}],
       blade_wood:[{id:"wood",count:3}],blade_stone:[{id:"stone",count:4}],blade_copper:[{id:"copperIngot",count:2}],blade_iron:[{id:"ironIngot",count:2}],
       shaft_wood:[{id:"wood",count:2}],shaft_hardwood:[{id:"wood",count:4}],binding_fiber:[{id:"fiber",count:2}],binding_leather:[{id:"hide",count:2}]
     };
+    const TOOLSMITH_COMPONENTS=[
+      {id:"pickHead",name:"Pickaxe head",items:Object.keys(TOOLSMITH_COMPONENT_RECIPES).filter(k=>k.startsWith("pickHead_"))},
+      {id:"axeHead",name:"Axe head",items:Object.keys(TOOLSMITH_COMPONENT_RECIPES).filter(k=>k.startsWith("axeHead_"))},
+      {id:"blade",name:"Blade",items:Object.keys(TOOLSMITH_COMPONENT_RECIPES).filter(k=>k.startsWith("blade_"))},
+      {id:"shaft",name:"Shaft",items:Object.keys(TOOLSMITH_COMPONENT_RECIPES).filter(k=>k.startsWith("shaft_"))},
+      {id:"binding",name:"Binding",items:Object.keys(TOOLSMITH_COMPONENT_RECIPES).filter(k=>k.startsWith("binding_"))}
+    ];
     let toolsmithMode="tool",toolsmithSelection="pickaxe",toolsmithDragged=null;
     function toolsmithStation(){return activeCraftStationRef?.type==="toolBench"?activeCraftStationRef:null;}
     function toolsmithEnsureState(st){st.assemblySlots=Array.isArray(st.assemblySlots)?st.assemblySlots:Array(3).fill(null);st.componentInputs=st.componentInputs&&typeof st.componentInputs==="object"?st.componentInputs:{};return st;}
@@ -4775,7 +4778,7 @@
     function toolsmithIsReady(st){const a=toolsmithCurrentInputs(st);if(toolsmithMode==="tool")return a.length===3&&a.every(Boolean)&&MODULAR_COMPONENTS[a[0]?.id]?.kind===toolsmithSelection&&!!MODULAR_SHAFTS[a[1]?.id]&&!!MODULAR_BINDINGS[a[2]?.id];return a.length>0&&a.every((v,i)=>v&&v.id===toolsmithRequirements()[i].id&&v.count>=toolsmithRequirements()[i].count);}
     function toolsmithRenderNav(){
       document.getElementById("tsToolNav").innerHTML=TOOLSMITH_TOOLS.map(t=>`<button class="ts-nav ${toolsmithMode==="tool"&&toolsmithSelection===t.id?"active":""}" data-ts-mode="tool" data-ts-id="${t.id}"><span>${t.id==="pickaxe"?"⛏️":t.id==="axe"?"🪓":"🗡️"}</span>${t.name}</button>`).join("");
-      document.getElementById("tsComponentNav").innerHTML=TOOLSMITH_COMPONENTS.map(c=>`<button class="ts-nav ${toolsmithMode==="component"&&toolsmithSelection===c.id?"active":""}" data-ts-mode="component" data-ts-id="${c.id}"><span>⚒</span>${c.name}</button>`).join("");
+      document.getElementById("tsComponentNav").innerHTML=TOOLSMITH_COMPONENTS.map(c=>`<button class="ts-nav ${toolsmithMode==="component"&&String(toolsmithSelection).startsWith(c.id+"_")?"active":""}" data-ts-category="${c.id}"><span>⚒</span>${c.name}</button>${toolsmithMode==="component"&&toolsmithSelection.startsWith(c.id+"_")?c.items.map(id=>`<button class="ts-nav ${toolsmithSelection===id?"active":""}" style="margin-left:12px;width:calc(100% - 12px)" data-ts-mode="component" data-ts-id="${id}">${itemNames[id]}</button>`).join(""):""}`).join("");
     }
     function toolsmithSlotMarkup(slot,i){
       const id=slot?.id||null,count=slot?.count||1,name=id?(itemNames[id]||id):(toolsmithExpected(i)||"Empty");
@@ -4811,6 +4814,7 @@
       for(let i=0;i<a.length;i++)a[i]=null;setItemCount(id,itemCount(id)+1);show("Created "+(itemNames[id]||id)+".");updateUI();toolsmithRender();saveWorld();
     }
     toolsmithPanel.addEventListener("click",e=>{
+      const category=e.target.closest?.("[data-ts-category]");if(category){const c=TOOLSMITH_COMPONENTS.find(v=>v.id===category.dataset.tsCategory);if(c?.items?.length){toolsmithMode="component";toolsmithSelection=c.items[0];toolsmithRender();}return;}
       const nav=e.target.closest?.("[data-ts-mode]");if(nav){toolsmithMode=nav.dataset.tsMode;toolsmithSelection=nav.dataset.tsId;toolsmithRender();return;}
       const input=e.target.closest?.("[data-ts-slot]");if(input){toolsmithRemove(Number(input.dataset.tsSlot));return;}
       if(e.target.closest?.("#tsOutput")){toolsmithCollect();return;}
@@ -4821,7 +4825,7 @@
     toolsmithPanel.addEventListener("drop",e=>{const target=e.target.closest?.("[data-ts-slot]");if(!target||!toolsmithDragged)return;e.preventDefault();e.stopPropagation();toolsmithDeposit(toolsmithDragged.area,toolsmithDragged.index,Number(target.dataset.tsSlot));toolsmithDragged=null;});
     toolsmithPanel.addEventListener("dragend",()=>{toolsmithDragged=null;});
     document.getElementById("tsClose").addEventListener("click",()=>{toolsmithPanel.classList.add("hidden");activeCraftStation=null;activeCraftStationRef=null;});
-    function openToolsmith(st){activeCraftStationRef=st;activeCraftStation="toolBench";toolsmithMode="tool";toolsmithSelection="pickaxe";toolsmithEnsureState(st);toggleInventory(false);toolsmithPanel.classList.remove("hidden");toolsmithRender();}
+    function openToolsmith(st){toggleInventory(false);activeCraftStationRef=st;activeCraftStation="toolBench";toolsmithMode="tool";toolsmithSelection="pickaxe";toolsmithEnsureState(st);toolsmithPanel.classList.remove("hidden");toolsmithRender();}
     function updateFurnaceStatus(){const st=activeCraftStationRef,p=st?.processing;if(activeCraftStation!=="furnace"){furnaceStatus.style.display="none";return;}furnaceStatus.style.display="block";if(!p){furnaceStatus.textContent="Furnace idle · choose a smelting recipe to begin.";return;}const percent=Math.min(100,Math.floor(p.progress/p.duration*100)),label=itemNames[p.output]||p.output,value=`Smelting ${label} · ${percent}% · ${p.remaining} remaining`;if(furnaceStatus.textContent!==value)furnaceStatus.textContent=value;}
     const oldRenderRecipes=renderRecipes;
     renderRecipes=function(){oldRenderRecipes();updateFurnaceStatus();};
