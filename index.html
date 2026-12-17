@@ -4757,20 +4757,19 @@
     const TOOLSMITH_TOOLS=[{id:"pickaxe",name:"Pickaxe",kind:"pickaxe"},{id:"axe",name:"Axe",kind:"axe"},{id:"sword",name:"Sword",kind:"sword"}];
     // Every component uses the same fixed quantity. The resource type alone
     // determines the material and resulting component.
-    const TOOLSMITH_COMPONENT_COST=2;
     const TOOLSMITH_COMPONENT_RECIPES={
-      pickHead:[{input:"wood",count:2,output:"pickHead_wood"},{input:"stone",count:2,output:"pickHead_stone"},{input:"copperIngot",count:2,output:"pickHead_copper"},{input:"ironIngot",count:2,output:"pickHead_iron"}],
-      axeHead:[{input:"wood",count:2,output:"axeHead_wood"},{input:"stone",count:2,output:"axeHead_stone"},{input:"copperIngot",count:2,output:"axeHead_copper"},{input:"ironIngot",count:2,output:"axeHead_iron"}],
-      blade:[{input:"wood",count:2,output:"blade_wood"},{input:"stone",count:2,output:"blade_stone"},{input:"copperIngot",count:2,output:"blade_copper"},{input:"ironIngot",count:2,output:"blade_iron"}],
+      pickHead:[{input:"wood",count:3,output:"pickHead_wood"},{input:"stone",count:3,output:"pickHead_stone"},{input:"copperIngot",count:3,output:"pickHead_copper"},{input:"ironIngot",count:3,output:"pickHead_iron"}],
+      axeHead:[{input:"wood",count:3,output:"axeHead_wood"},{input:"stone",count:3,output:"axeHead_stone"},{input:"copperIngot",count:3,output:"axeHead_copper"},{input:"ironIngot",count:3,output:"axeHead_iron"}],
+      blade:[{input:"wood",count:4,output:"blade_wood"},{input:"stone",count:4,output:"blade_stone"},{input:"copperIngot",count:4,output:"blade_copper"},{input:"ironIngot",count:4,output:"blade_iron"}],
       shaft:[{input:"wood",count:2,output:"shaft_wood"}],
       binding:[{input:"fiber",count:2,output:"binding_fiber"},{input:"hide",count:2,output:"binding_leather"}]
     };
     const TOOLSMITH_COMPONENTS=[
-      {id:"pickHead",name:"Pickaxe head"},
-      {id:"axeHead",name:"Axe head"},
-      {id:"blade",name:"Blade"},
-      {id:"shaft",name:"Shaft"},
-      {id:"binding",name:"Binding"}
+      {id:"pickHead",name:"Pickaxe head",cost:3},
+      {id:"axeHead",name:"Axe head",cost:3},
+      {id:"blade",name:"Blade",cost:4},
+      {id:"shaft",name:"Shaft",cost:2},
+      {id:"binding",name:"Binding",cost:2}
     ];
     let toolsmithMode="tool",toolsmithSelection="pickaxe",toolsmithDragged=null;
     function toolsmithStation(){return activeCraftStationRef?.type==="toolBench"?activeCraftStationRef:null;}
@@ -4814,8 +4813,8 @@
       document.getElementById("tsInputSlots").innerHTML=inputs.map((v,i)=>toolsmithSlotMarkup(v,i)).join("");
       output.innerHTML=ready?`<span class="slot-icon">${toolsmithMode==="tool"?"⚒":itemIconMarkup(outputId)}</span><b>${toolsmithMode==="tool"?"Finished "+title:itemNames[outputId]}</b><small>Hover for stats · click to collect</small>`:`<span class="slot-icon">＋</span><b>Output</b><small>${toolsmithMode==="tool"?"Complete the inputs":"Insert the required resource and quantity"}</small>`;
       output.disabled=!ready;output.style.opacity=ready?"1":".55";output.title=ready?toolsmithOutputStats(st,outputId):"Output appears when the input requirements are met.";
-      document.getElementById("tsOutputHint").textContent=ready?(toolsmithMode==="tool"?"Finished tool · hover over the output to inspect its stats.":"Finished component · hover over the output to inspect its stats."):"All components cost exactly 2 resources; the material determines the result.";
-      document.getElementById("tsStatus").textContent=ready?"Ready · click the output to collect.":toolsmithMode==="tool"?"A compatible head, shaft and binding are required.":"Exactly 2 of one resource type makes a component; the material determines its type.";
+      document.getElementById("tsOutputHint").textContent=ready?(toolsmithMode==="tool"?"Finished tool · hover over the output to inspect its stats.":"Finished component · hover over the output to inspect its stats."):"Component costs vary by category; the material determines the result.";
+      document.getElementById("tsStatus").textContent=ready?"Ready · click the output to collect.":toolsmithMode==="tool"?"A compatible head, shaft and binding are required.":"Insert the required quantity of one resource type; the material determines the component.";
       document.getElementById("tsHotbar").innerHTML=hotbarSlots.map((id,i)=>toolsmithInventoryMarkup(id,"hotbar",i)).join("");
       document.getElementById("tsBag").innerHTML=bagSlots.map((id,i)=>toolsmithInventoryMarkup(id,"bag",i)).join("");
     }
