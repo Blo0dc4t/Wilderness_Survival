@@ -4782,7 +4782,7 @@
     function toolsmithOutputId(st){if(!toolsmithIsReady(st))return null;if(toolsmithMode==="tool")return "assembledTool";return toolsmithResolveComponent(toolsmithCurrentInputs(st)[0]);}
     function toolsmithRenderNav(){
       document.getElementById("tsToolNav").innerHTML=TOOLSMITH_TOOLS.map(t=>`<button class="ts-nav ${toolsmithMode==="tool"&&toolsmithSelection===t.id?"active":""}" data-ts-mode="tool" data-ts-id="${t.id}"><span>${t.id==="pickaxe"?"⛏️":t.id==="axe"?"🪓":"🗡️"}</span><span><b>${t.name}</b><small style="display:block;color:#b9c8b9">Head · shaft · binding</small></span></button>`).join("");
-      document.getElementById("tsComponentNav").innerHTML=TOOLSMITH_COMPONENTS.map(c=>`<button class="ts-nav ${toolsmithMode==="component"&&toolsmithSelection===c.id?"active":""}" data-ts-mode="component" data-ts-id="${c.id}"><span>⚒</span><span><b>${c.name}</b><small style="display:block;color:#b9c8b9;line-height:1.35">${c.cost}</small></span></button>`).join("");
+      document.getElementById("tsComponentNav").innerHTML=TOOLSMITH_COMPONENTS.map(c=>`<button class="ts-nav ${toolsmithMode==="component"&&toolsmithSelection===c.id?"active":""}" data-ts-mode="component" data-ts-id="${c.id}"><span>⚒</span><span><b>${c.name}</b><small style="display:block;color:#b9c8b9;line-height:1.35">Cost: ${c.cost}</small></span></button>`).join("");
     }
     function toolsmithSlotMarkup(slot,i){
       const id=slot?.id||null,count=slot?.count||1,name=id?(itemNames[id]||id):(toolsmithMode==="tool"?["Head","Shaft","Binding"][i]:"Resource input");
@@ -4844,7 +4844,7 @@
       const nav=e.target.closest?.("[data-ts-mode]");if(nav){toolsmithMode=nav.dataset.tsMode;toolsmithSelection=nav.dataset.tsId;toolsmithRender();return;}
       const input=e.target.closest?.("[data-ts-slot]");if(input){toolsmithRemove(Number(input.dataset.tsSlot));return;}
       if(e.target.closest?.("#tsOutput")){toolsmithCollect();return;}
-      const item=e.target.closest?.("[data-ts-area]");if(item&&e.shiftKey){const area=item.dataset.tsArea,index=Number(item.dataset.tsIndex),id=(area==="bag"?bagSlots:hotbarSlots)[index],a=toolsmithCurrentInputs(toolsmithStation()),target=a.findIndex((v,i)=>toolsmithCanAccept(id,i)&&(!v||v.id===id)&&(toolsmithMode==="tool"?!v:v.count<toolsmithRequirements()[i].count));if(target>=0)toolsmithDeposit(area,index,target,true);e.preventDefault();e.stopPropagation();}
+      const item=e.target.closest?.("[data-ts-area]");if(item&&e.shiftKey){const area=item.dataset.tsArea,index=Number(item.dataset.tsIndex),id=(area==="bag"?bagSlots:hotbarSlots)[index],a=toolsmithCurrentInputs(toolsmithStation()),target=a.findIndex((v,i)=>{if(!toolsmithCanAccept(id,i)||v&&v.id!==id)return false;if(toolsmithMode==="tool")return !v;const options=toolsmithRequirements().filter(r=>r.input===id),max=options.reduce((n,r)=>Math.max(n,r.count),0);return (v?.count||0)<max;});if(target>=0)toolsmithDeposit(area,index,target,true);e.preventDefault();e.stopPropagation();}
     });
     toolsmithPanel.addEventListener("dragstart",e=>{const item=e.target.closest?.("[data-ts-area]");if(!item)return;toolsmithDragged={area:item.dataset.tsArea,index:Number(item.dataset.tsIndex)};e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","toolsmith");});
     toolsmithPanel.addEventListener("dragover",e=>{if(e.target.closest?.("[data-ts-slot]")&&toolsmithDragged)e.preventDefault();});
