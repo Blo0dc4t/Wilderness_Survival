@@ -4826,6 +4826,7 @@
     toolsmithPanel.addEventListener("dragend",()=>{toolsmithDragged=null;});
     document.getElementById("tsClose").addEventListener("click",()=>{toolsmithPanel.classList.add("hidden");activeCraftStation=null;activeCraftStationRef=null;});
     function openToolsmith(st){toggleInventory(false);activeCraftStationRef=st;activeCraftStation="toolBench";toolsmithMode="tool";toolsmithSelection="pickaxe";toolsmithEnsureState(st);toolsmithPanel.classList.remove("hidden");toolsmithRender();}
+    const furnaceStatus=document.createElement("div");furnaceStatus.id="furnaceStatus";furnaceStatus.className="section-hint";furnaceStatus.style.marginTop="10px";furnaceStatus.style.display="none";document.getElementById("craftingSection").appendChild(furnaceStatus);
     function updateFurnaceStatus(){const st=activeCraftStationRef,p=st?.processing;if(activeCraftStation!=="furnace"){furnaceStatus.style.display="none";return;}furnaceStatus.style.display="block";if(!p){furnaceStatus.textContent="Furnace idle · choose a smelting recipe to begin.";return;}const percent=Math.min(100,Math.floor(p.progress/p.duration*100)),label=itemNames[p.output]||p.output,value=`Smelting ${label} · ${percent}% · ${p.remaining} remaining`;if(furnaceStatus.textContent!==value)furnaceStatus.textContent=value;}
     const oldRenderRecipes=renderRecipes;
     renderRecipes=function(){oldRenderRecipes();updateFurnaceStatus();};
